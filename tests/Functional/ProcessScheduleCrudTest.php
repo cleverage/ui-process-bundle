@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Functional;
 
+use CleverAge\UiProcessBundle\Admin\Field\ContextField;
 use CleverAge\UiProcessBundle\Admin\Field\EnumField;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
@@ -90,6 +91,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(ProcessExecutionManager::class)]
 #[UsesClass(EntityClasses::class)]
 #[UsesClass(OverridableEntitiesDriver::class)]
+#[UsesClass(ContextField::class)]
 class ProcessScheduleCrudTest extends FunctionalTestCase
 {
     public function testIndexWarnsWhenNoWorkerIsRunning(): void
