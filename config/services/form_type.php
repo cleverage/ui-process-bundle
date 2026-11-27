@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
+use CleverAge\UiProcessBundle\Form\Type\ContextFormType;
 use CleverAge\UiProcessBundle\Form\Type\LaunchType;
 
 return static function (ContainerConfigurator $container): void {
@@ -22,6 +23,13 @@ return static function (ContainerConfigurator $container): void {
         ->private()
         ->args([
             service('cleverage_process.registry.process_configuration'),
+            service('cleverage_ui_process.manager.process_configuration'),
+        ])
+        ->tag('form.type');
+
+    $services->set('cleverage_ui_process.form_type.context', ContextFormType::class)
+        ->private()
+        ->args([
             service('cleverage_ui_process.manager.process_configuration'),
         ])
         ->tag('form.type');
