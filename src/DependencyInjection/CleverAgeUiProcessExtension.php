@@ -211,7 +211,7 @@ final class CleverAgeUiProcessExtension extends Extension implements PrependExte
     {
         $configureFirewall = true;
         foreach ($container->getExtensionConfig($this->getAlias()) as $config) {
-            if (!\is_array($config['security'] ?? null) || !\array_key_exists('configure_firewall', $config['security'])) {
+            if (!\is_array($config) || !\is_array($config['security'] ?? null) || !\array_key_exists('configure_firewall', $config['security'])) {
                 continue;
             }
             $configureFirewall = $config['security']['configure_firewall'];
@@ -303,7 +303,7 @@ final class CleverAgeUiProcessExtension extends Extension implements PrependExte
     {
         $disabled = false;
         foreach ($container->getExtensionConfig('security') as $config) {
-            $firewall = \is_array($config['firewalls'] ?? null) ? ($config['firewalls']['main'] ?? null) : null;
+            $firewall = \is_array($config) && \is_array($config['firewalls'] ?? null) ? ($config['firewalls']['main'] ?? null) : null;
             if (!\is_array($firewall)) {
                 continue;
             }

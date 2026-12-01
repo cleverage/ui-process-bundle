@@ -433,7 +433,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
 
         (new CleverAgeUiProcessExtension())->prepend($container);
 
-        $monolog = $container->getExtensionConfig('monolog');
+        $monolog = $this->getExtensionConfig($container, 'monolog');
         self::assertCount(1, $monolog);
         self::assertSame(
             [
@@ -453,7 +453,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
             $monolog[0]['handlers']
         );
 
-        $migrations = $container->getExtensionConfig('doctrine_migrations');
+        $migrations = $this->getExtensionConfig($container, 'doctrine_migrations');
         self::assertCount(1, $migrations);
         $paths = $migrations[0]['migrations_paths'];
         self::assertIsArray($paths);
@@ -479,10 +479,10 @@ class CleverAgeUiProcessExtensionTest extends TestCase
                     ],
                 ],
             ],
-            $container->getExtensionConfig('framework')
+            $this->getExtensionConfig($container, 'framework')
         );
 
-        $security = $container->getExtensionConfig('security');
+        $security = $this->getExtensionConfig($container, 'security');
         // Only appended: a prepended firewall would prevent the application from declaring its other firewalls
         self::assertCount(1, $security);
         self::assertSame(
@@ -519,10 +519,10 @@ class CleverAgeUiProcessExtensionTest extends TestCase
         // Only the application configuration: the last "configure_firewall" value wins
         self::assertSame(
             [['firewalls' => ['main' => ['provider' => 'app_users']]]],
-            $container->getExtensionConfig('security')
+            $this->getExtensionConfig($container, 'security')
         );
-        self::assertCount(1, $container->getExtensionConfig('monolog'));
-        self::assertCount(1, $container->getExtensionConfig('doctrine_migrations'));
+        self::assertCount(1, $this->getExtensionConfig($container, 'monolog'));
+        self::assertCount(1, $this->getExtensionConfig($container, 'doctrine_migrations'));
     }
 
     /**
@@ -562,7 +562,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
 
         (new CleverAgeUiProcessExtension())->prepend($container);
 
-        $security = $container->getExtensionConfig('security');
+        $security = $this->getExtensionConfig($container, 'security');
         self::assertCount(\count($applicationValues) + 2, $security);
         $bundleFirewalls = end($security)['firewalls'] ?? null;
         self::assertIsArray($bundleFirewalls);
@@ -593,10 +593,10 @@ class CleverAgeUiProcessExtensionTest extends TestCase
 
         (new CleverAgeUiProcessExtension())->prepend($container);
 
-        self::assertSame([], $container->getExtensionConfig('monolog'));
-        self::assertSame([], $container->getExtensionConfig('doctrine_migrations'));
-        self::assertSame([], $container->getExtensionConfig('security'));
-        self::assertCount(1, $container->getExtensionConfig('framework'));
+        self::assertSame([], $this->getExtensionConfig($container, 'monolog'));
+        self::assertSame([], $this->getExtensionConfig($container, 'doctrine_migrations'));
+        self::assertSame([], $this->getExtensionConfig($container, 'security'));
+        self::assertCount(1, $this->getExtensionConfig($container, 'framework'));
     }
 
     public function testPrependedFrameworkConfigurationComesFirst(): void
@@ -610,7 +610,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
         (new CleverAgeUiProcessExtension())->prepend($container);
 
         // The application configuration is processed last, so it can override the bundle one
-        $framework = $container->getExtensionConfig('framework');
+        $framework = $this->getExtensionConfig($container, 'framework');
         self::assertCount(2, $framework);
         self::assertArrayHasKey('messenger', $framework[0]);
         self::assertSame(['secret' => 'app'], $framework[1]);
@@ -627,6 +627,22 @@ class CleverAgeUiProcessExtensionTest extends TestCase
         ]);
 
         return new ContainerBuilder($parameterBag);
+    }
+
+    /**
+     * The configurations of an extension: each one is an array here (any value is allowed since Symfony 8.2).
+     *
+     * @return list<array<mixed>>
+     */
+    private function getExtensionConfig(ContainerBuilder $container, string $name): array
+    {
+        $configs = [];
+        foreach ($container->getExtensionConfig($name) as $config) {
+            self::assertIsArray($config);
+            $configs[] = $config;
+        }
+
+        return $configs;
     }
 
     private function createExtension(string $alias): Extension
