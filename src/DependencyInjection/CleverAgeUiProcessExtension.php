@@ -260,6 +260,7 @@ final class CleverAgeUiProcessExtension extends Extension implements PrependExte
             'form_login' => [
                 'login_path' => 'cleverage_ui_process_login',
                 'check_path' => 'cleverage_ui_process_login',
+                'enable_csrf' => true,
             ],
             // Not prepended: a prepended firewall would be the first definition of the "firewalls" node, the other
             // firewalls of the application (e.g. "dev") could no longer be declared. Merged after the application
@@ -270,6 +271,7 @@ final class CleverAgeUiProcessExtension extends Extension implements PrependExte
                 'path' => 'cleverage_ui_process_logout',
                 'target' => 'cleverage_ui_process_login',
                 'clear_site_data' => '*',
+                'enable_csrf' => true,
             ],
         ];
         if ($this->isLoginThrottlingDisabled($container)) {

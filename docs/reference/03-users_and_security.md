@@ -20,11 +20,13 @@ security:
             form_login:
                 login_path: cleverage_ui_process_login
                 check_path: cleverage_ui_process_login
+                enable_csrf: true
             login_throttling: ~
             logout:
                 path: cleverage_ui_process_logout
                 target: cleverage_ui_process_login
                 clear_site_data: '*'
+                enable_csrf: true
 ```
 
 This configuration is added **after** the application one, so it overrides it: the `provider`, `form_login` and `logout`
@@ -32,6 +34,14 @@ of your `main` firewall are replaced by the bundle ones (e.g. the `provider: use
 recipe), and the API token authenticator is added to it. So your application firewall must be named `main`, and it is
 dedicated to the UI. To keep the control of your security configuration, disable it, see
 [configuring the security in your application](#configuring-the-security-in-your-application).
+
+The login form is protected by a CSRF token (token id `authenticate`, parameter `_csrf_token`): the Symfony CSRF
+protection must be enabled (`framework.csrf_protection`, enabled by default when the session is). If you override the
+login template, keep the `_csrf_token` field (the `csrf_token_intention` variable passed by `LoginController`).
+
+The logout is also protected by a CSRF token (token id `logout`, parameter `_csrf_token`): the logout link of the UI
+menu carries it. To link to the logout from your own templates, use `logout_path()` (or `logout_url()`), which adds the
+token, rather than `path('cleverage_ui_process_logout')`.
 
 ### Login throttling
 
@@ -98,11 +108,13 @@ security:
             form_login:
                 login_path: cleverage_ui_process_login
                 check_path: cleverage_ui_process_login
+                enable_csrf: true
             login_throttling: ~
             logout:
                 path: cleverage_ui_process_logout
                 target: cleverage_ui_process_login
                 clear_site_data: '*'
+                enable_csrf: true
         main:
             # ... your application firewall
 ```
