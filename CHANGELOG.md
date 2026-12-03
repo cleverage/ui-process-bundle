@@ -1,6 +1,10 @@
 Latest
 ------
 
+## BC break
+* [#93](https://github.com/cleverage/ui-process-bundle/issues/93) Protect the login form and the logout against CSRF: `enable_csrf` on the `form_login` and `logout` configurations of the firewall configured by the bundle, `csrf_token_intention` passed to the login template, `symfony/security-csrf` declared. Add tests.
+* Please follow [UPGRADE.md v4.0](UPGRADE.md#v40)
+
 v3.7
 ------
 

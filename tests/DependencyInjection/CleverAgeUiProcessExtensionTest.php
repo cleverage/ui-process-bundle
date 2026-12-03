@@ -494,9 +494,9 @@ class CleverAgeUiProcessExtensionTest extends TestCase
                 'main' => [
                     'provider' => 'process_user_provider',
                     'custom_authenticator' => ['cleverage_ui_process.security.http_process_execution_authenticator'],
-                    'form_login' => ['login_path' => 'cleverage_ui_process_login', 'check_path' => 'cleverage_ui_process_login'],
+                    'form_login' => ['login_path' => 'cleverage_ui_process_login', 'check_path' => 'cleverage_ui_process_login', 'enable_csrf' => true],
                     'login_throttling' => [],
-                    'logout' => ['path' => 'cleverage_ui_process_logout', 'target' => 'cleverage_ui_process_login', 'clear_site_data' => '*'],
+                    'logout' => ['path' => 'cleverage_ui_process_logout', 'target' => 'cleverage_ui_process_login', 'clear_site_data' => '*', 'enable_csrf' => true],
                 ],
             ],
             $security[0]['firewalls']
