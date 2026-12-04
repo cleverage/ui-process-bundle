@@ -3,9 +3,11 @@ Latest
 
 ### BC breaks
 * [#313](https://github.com/cleverage/ui-process-bundle/issues/313) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required; Doctrine ORM 3.5 or later is required, ORM 2 is no longer supported (see `UPGRADE.md`). Update documentation.
+* [#320](https://github.com/cleverage/ui-process-bundle/issues/320) `doctrine/persistence` 4.1 or later is required, version 3 is no longer supported (see `UPGRADE.md`): the previous versions call `spl_object_hash()`, deprecated by PHP 8.6.
 
 ### Changes
 * [#313](https://github.com/cleverage/ui-process-bundle/issues/313) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
+* [#320](https://github.com/cleverage/ui-process-bundle/issues/320) Support PHP 8.6: tests on PHP 8.6 (lowest dependencies, highest with Symfony 7.4 and 8.x), PHPStan and Rector on PHP 8.6, `symfony/polyfill-php86` is required so that the PHP 8.6 functions can be used on PHP 8.3 to 8.5. `symfony/form` 7.4.17 or 8.1.5 and `doctrine/doctrine-bundle` 2.19.2 or 3.3.3 or later are required: the previous versions call `spl_object_hash()`, deprecated by PHP 8.6.
 
 v3.7
 ------
