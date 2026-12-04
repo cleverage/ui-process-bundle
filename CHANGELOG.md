@@ -1,6 +1,12 @@
 Latest
 ------
 
+### BC breaks
+* [#313](https://github.com/cleverage/ui-process-bundle/issues/313) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required; Doctrine ORM 3.5 or later is required, ORM 2 is no longer supported (see `UPGRADE.md`). Update documentation.
+
+### Changes
+* [#313](https://github.com/cleverage/ui-process-bundle/issues/313) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
+
 v3.7
 ------
 

@@ -36,7 +36,7 @@ class LogTextFilter implements FilterInterface
     use FilterTrait;
 
     /** Escape character of the LIKE patterns of the JSON representation of the value, instead of the backslash */
-    private const LIKE_ESCAPE = '!';
+    private const string LIKE_ESCAPE = '!';
 
     public static function new(string $propertyName, ?string $label = null): self
     {

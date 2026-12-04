@@ -37,8 +37,7 @@ worker, the file of a failed message is kept while the message will be retried (
 when it is sent to a failure transport, so that `messenger:failed:retry` executes it with its file. It is deleted once
 the message no longer fails, or when it fails again from the failure transport and Symfony drops it (not sent again to
 the failure transport it has been received from). A file of a message removed from the failure transport
-(`messenger:failed:remove`) is kept. With Symfony 6.4.0 to 6.4.4, which sends a message failing again from the failure
-transport back to it, its file is deleted anyway.
+(`messenger:failed:remove`) is kept.
 
 The messages queued by the version 3.4 of the bundle have no `deleteInput`: their file is not deleted, you may have to
 remove it from the upload directory.

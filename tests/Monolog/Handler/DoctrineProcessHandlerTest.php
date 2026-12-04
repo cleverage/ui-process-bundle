@@ -393,8 +393,7 @@ class DoctrineProcessHandlerTest extends TestCase
     }
 
     /**
-     * Entity manager whose unit of work has nothing else to write (doctrine/orm 2: no native return types, a mock
-     * would return null).
+     * Entity manager whose unit of work has nothing else to write.
      *
      * @param array<string, array<mixed>> $unitOfWorkResults results of the methods of the unit of work
      */

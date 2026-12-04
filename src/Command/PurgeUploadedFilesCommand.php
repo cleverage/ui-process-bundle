@@ -42,7 +42,7 @@ class PurgeUploadedFilesCommand extends Command
      * Names of the files written by the bundle: <uuid v4>[.<extension>] by the launch form (LaunchAction),
      * <YmdHis>_<uniqid>_<client file name> by the HTTP API (HttpProcessExecuteValueResolver).
      */
-    private const UPLOADED_FILE_PATTERNS = [
+    private const array UPLOADED_FILE_PATTERNS = [
         '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(\.[a-z0-9]{1,16})?$/i',
         '/^\d{14}_[0-9a-f]{13}_/',
     ];

@@ -120,8 +120,7 @@ class MappingTest extends TestCase
 
     private static function createUnderscoreNamingStrategy(int $case): UnderscoreNamingStrategy
     {
-        // Doctrine ORM 2: not number aware by default (deprecated); ORM 3: always number aware, single argument
-        return (new \ReflectionClass(UnderscoreNamingStrategy::class))->newInstance($case, true);
+        return new UnderscoreNamingStrategy($case);
     }
 
     /**

@@ -22,8 +22,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 #[CoversClass(UploadDirectoryParameterPass::class)]
 class UploadDirectoryParameterPassTest extends TestCase
 {
-    private const SETTING_DEPRECATION = 'Since cleverage/ui-process-bundle 3.3: Setting the "upload_directory" parameter is deprecated, set "cleverage_ui_process.upload_directory" instead. It will be ignored in 4.0.';
-    private const READING_DEPRECATION = 'Since cleverage/ui-process-bundle 3.3: The "upload_directory" parameter is deprecated, use "cleverage_ui_process.upload_directory" instead. It will be removed in 4.0.';
+    private const string SETTING_DEPRECATION = 'Since cleverage/ui-process-bundle 3.3: Setting the "upload_directory" parameter is deprecated, set "cleverage_ui_process.upload_directory" instead. It will be ignored in 4.0.';
+    private const string READING_DEPRECATION = 'Since cleverage/ui-process-bundle 3.3: The "upload_directory" parameter is deprecated, use "cleverage_ui_process.upload_directory" instead. It will be removed in 4.0.';
 
     /**
      * @return iterable<string, array{array<string, string>, string, list<string>}>

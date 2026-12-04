@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle;
 
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
@@ -37,7 +36,6 @@ class CleverAgeUiProcessBundle extends Bundle
     {
         parent::build($container);
 
-        $container->addCompilerPass(new CheckDoctrineLazyGhostObjectsPass());
         $container->addCompilerPass(new UploadDirectoryParameterPass());
         $container->addCompilerPass(new LoginThrottlingPass());
         $container->addCompilerPass(new UploadedFileSubscriberPass());

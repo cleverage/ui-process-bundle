@@ -25,10 +25,10 @@ class LogRecord
     use EncodableContextTrait;
 
     /** Limits of the context, as in the log file (Monolog NormalizerFormatter) */
-    private const MAX_ITEMS = 1000;
-    private const MAX_DEPTH = 9;
+    private const int MAX_ITEMS = 1000;
+    private const int MAX_DEPTH = 9;
     /** Characters (code points) of a string of the context */
-    private const MAX_STRING_LENGTH = 65536;
+    private const int MAX_STRING_LENGTH = 65536;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]

@@ -29,7 +29,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class AccessControlTest extends TestCase
 {
     /** Controllers that must be reachable without authentication */
-    private const PUBLIC_CONTROLLERS = [LoginController::class, LogoutController::class];
+    private const array PUBLIC_CONTROLLERS = [LoginController::class, LogoutController::class];
 
     /**
      * @return iterable<string, array{class-string}>

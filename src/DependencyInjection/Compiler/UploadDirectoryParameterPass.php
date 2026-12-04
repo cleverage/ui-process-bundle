@@ -26,11 +26,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final readonly class UploadDirectoryParameterPass implements CompilerPassInterface
 {
-    public const PARAMETER = 'cleverage_ui_process.upload_directory';
-    public const DEPRECATED_PARAMETER = 'upload_directory';
+    public const string PARAMETER = 'cleverage_ui_process.upload_directory';
+    public const string DEPRECATED_PARAMETER = 'upload_directory';
     /** Default values, see config/services/parameters.yaml */
-    public const DEFAULT_VALUE = '%kernel.project_dir%/var/storage/uploads';
-    public const DEPRECATED_DEFAULT_VALUE = '%'.self::PARAMETER.'%';
+    public const string DEFAULT_VALUE = '%kernel.project_dir%/var/storage/uploads';
+    public const string DEPRECATED_DEFAULT_VALUE = '%'.self::PARAMETER.'%';
 
     public function process(ContainerBuilder $container): void
     {

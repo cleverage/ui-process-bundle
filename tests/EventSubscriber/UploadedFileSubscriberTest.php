@@ -16,7 +16,6 @@ namespace CleverAge\UiProcessBundle\Tests\EventSubscriber;
 use CleverAge\UiProcessBundle\EventSubscriber\UploadedFileSubscriber;
 use CleverAge\UiProcessBundle\Manager\UploadedFileManager;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
-use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -39,12 +38,12 @@ class UploadedFileSubscriberTest extends TestCase
     /**
      * Failure transports by transport name, with a global failure transport ("failed").
      */
-    private const FAILURE_TRANSPORTS = ['execute_process' => 'failed', 'failed' => 'failed'];
+    private const array FAILURE_TRANSPORTS = ['execute_process' => 'failed', 'failed' => 'failed'];
 
     /**
      * The failure transport has a failure transport of its own.
      */
-    private const CHAINED_FAILURE_TRANSPORTS = ['execute_process' => 'failed', 'failed' => 'failed2'];
+    private const array CHAINED_FAILURE_TRANSPORTS = ['execute_process' => 'failed', 'failed' => 'failed2'];
 
     private string $directory;
     private string $input;
@@ -108,10 +107,10 @@ class UploadedFileSubscriberTest extends TestCase
         yield 'retried' => [true, true, 'execute_process', null, self::FAILURE_TRANSPORTS, false];
         // Kept for messenger:failed:retry
         yield 'sent to the failure transport' => [true, false, 'execute_process', null, self::FAILURE_TRANSPORTS, false];
-        yield 'sent to the failure transport, Symfony < 6.4.34' => [true, false, 'execute_process', null, null, false];
+        yield 'sent to the failure transport, Symfony < 7.4.6 / 8.0.6' => [true, false, 'execute_process', null, null, false];
         // Failing again when retried from the failure transport: dropped by Symfony
         yield 'received from the failure transport' => [true, false, 'failed', 'execute_process', self::FAILURE_TRANSPORTS, true];
-        yield 'received from the failure transport, Symfony < 6.4.34' => [true, false, 'failed', 'execute_process', null, true];
+        yield 'received from the failure transport, Symfony < 7.4.6 / 8.0.6' => [true, false, 'failed', 'execute_process', null, true];
         yield 'received from the failure transport, retried' => [true, true, 'failed', 'execute_process', self::FAILURE_TRANSPORTS, false];
         // The failure transport has a failure transport of its own
         yield 'received from the failure transport, sent to another one' => [true, false, 'failed', 'execute_process', self::CHAINED_FAILURE_TRANSPORTS, false];
@@ -129,10 +128,6 @@ class UploadedFileSubscriberTest extends TestCase
     #[DataProvider('provideFailedMessage')]
     public function testFailedMessageAsTheSymfonyFailureTransportListener(bool $deleteInput, bool $willRetry, string $receiverName, ?string $sentToFailureTransportFrom, ?array $failureTransportsByName, bool $deleted): void
     {
-        $version = InstalledVersions::getVersion('symfony/messenger') ?? '';
-        if (version_compare($version, '6.4.5', '<')) {
-            self::markTestSkipped('Before Symfony 6.4.5, a message already sent to a failure transport is sent again.');
-        }
         // As the UploadedFileSubscriberPass: the failure transport names only when the listener has this argument
         $listenerHasFailureTransportsByName = (new \ReflectionMethod(SendFailedMessageToFailureTransportListener::class, '__construct'))->getNumberOfParameters() > 2;
         if (!$listenerHasFailureTransportsByName && null !== $failureTransportsByName) {

@@ -15,7 +15,6 @@ namespace CleverAge\UiProcessBundle\Tests;
 
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
@@ -29,7 +28,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 #[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(CleverAgeUiProcessExtension::class)]
 #[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
 #[UsesClass(UploadDirectoryParameterPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
@@ -51,18 +49,6 @@ class CleverAgeUiProcessBundleTest extends TestCase
 
         self::assertInstanceOf(CleverAgeUiProcessExtension::class, $extension);
         self::assertSame('clever_age_ui_process', $extension->getAlias());
-    }
-
-    public function testDoctrineLazyGhostObjectsCheckIsRegistered(): void
-    {
-        $container = new ContainerBuilder();
-        (new CleverAgeUiProcessBundle())->build($container);
-
-        $passes = array_filter(
-            $container->getCompilerPassConfig()->getPasses(),
-            static fn (object $pass): bool => $pass instanceof CheckDoctrineLazyGhostObjectsPass,
-        );
-        self::assertCount(1, $passes);
     }
 
     public function testUploadDirectoryParameterPassIsRegistered(): void

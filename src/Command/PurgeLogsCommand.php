@@ -45,12 +45,12 @@ use Symfony\Component\OptionsResolver\Exception\ExceptionInterface as OptionsRes
 )]
 class PurgeLogsCommand extends Command
 {
-    private const BATCH_SIZE = 1000;
+    private const int BATCH_SIZE = 1000;
 
     /**
      * Name of the log files written by the ProcessHandler: <uuid>.log.
      */
-    private const LOG_FILE_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.log$/';
+    private const string LOG_FILE_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.log$/';
 
     public function __construct(
         private readonly EntityManagerInterface $entityManager,

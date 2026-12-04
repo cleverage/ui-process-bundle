@@ -41,9 +41,9 @@ final class UploadedFileSubscriber
      *
      * @param ContainerInterface|null    $failureSenders          failure transports by transport name
      * @param array<string, string>|null $failureTransportsByName names of the failure transports by transport name,
-     *                                                            null before Symfony 6.4.34 / 7.4.6 / 8.0.6 (no such
-     *                                                            argument: a message already sent to a failure
-     *                                                            transport is not sent again)
+     *                                                            null before Symfony 7.4.6 / 8.0.6 (no such argument:
+     *                                                            a message already sent to a failure transport is
+     *                                                            not sent again)
      */
     public function __construct(
         private readonly UploadedFileManager $uploadedFileManager,

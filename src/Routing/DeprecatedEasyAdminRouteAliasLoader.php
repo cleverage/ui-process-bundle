@@ -29,11 +29,11 @@ use Symfony\Component\Routing\RouteCollection;
  */
 final class DeprecatedEasyAdminRouteAliasLoader extends Loader
 {
-    public const TYPE = 'cleverage_ui_process.deprecated_easyadmin_route_aliases';
+    public const string TYPE = 'cleverage_ui_process.deprecated_easyadmin_route_aliases';
 
-    private const ROUTE_NAME = 'cleverage_ui_process';
+    private const string ROUTE_NAME = 'cleverage_ui_process';
 
-    private const FORMER_ROUTE_NAME = 'process';
+    private const string FORMER_ROUTE_NAME = 'process';
 
     public function load(mixed $resource, ?string $type = null): RouteCollection
     {

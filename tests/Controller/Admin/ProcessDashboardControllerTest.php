@@ -37,9 +37,8 @@ class ProcessDashboardControllerTest extends TestCase
      */
     public static function provideLogos(): iterable
     {
-        $requestStack = new RequestStack();
         $request = Request::create('http://localhost/app/process', server: ['SCRIPT_NAME' => '/app/index.php', 'SCRIPT_FILENAME' => '/var/www/public/index.php']);
-        $requestStack->push($request);
+        $requestStack = new RequestStack([$request]);
         $pathPackage = new Packages(new PathPackage('/', new EmptyVersionStrategy(), new RequestStackContext($requestStack)));
 
         yield 'default' => [$pathPackage, 'bundles/cleverageuiprocess/logo.jpg', '<img src="/app/bundles/cleverageuiprocess/logo.jpg" />'];

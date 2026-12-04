@@ -27,7 +27,6 @@ use CleverAge\UiProcessBundle\Controller\Admin\Security\LoginController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
 use CleverAge\UiProcessBundle\Controller\ProcessExecuteController;
 use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
@@ -81,7 +80,6 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(ProcessExecuteController::class)]
 #[UsesClass(UploadedFileManager::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
 #[UsesClass(UploadDirectoryParameterPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
@@ -119,9 +117,9 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(ProcessExecutionStopChecker::class)]
 class LoginThrottlingTest extends FunctionalTestCase
 {
-    private const TOKEN = 'api-token';
+    private const string TOKEN = 'api-token';
     // The number of minutes is computed by Symfony from the limiter state, it changes between Symfony versions
-    private const TOO_MANY_ATTEMPTS = 'Too many failed login attempts, please try again in';
+    private const string TOO_MANY_ATTEMPTS = 'Too many failed login attempts, please try again in';
 
     /**
      * Failed logins with the email of the API user do not block the API.
