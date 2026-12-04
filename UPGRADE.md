@@ -14,6 +14,9 @@ otherwise).
 Doctrine ORM 2 is no longer supported: upgrade to Doctrine ORM 3.5 or later. The
 `doctrine.orm.enable_lazy_ghost_objects` setting required with ORM 2 is no longer checked by the bundle.
 
+`doctrine/persistence` 3 is no longer supported either: version 4.1 or later is required (the previous versions call
+`spl_object_hash()`, deprecated by PHP 8.6).
+
 ## v3.5
 
 ### Deprecated UI options of the launch form
