@@ -1,5 +1,4 @@
-# Processes of the functional tests, loaded by TestKernel: the tasks are referenced by code (task: <code>), replaced
-# by their service with cleverage/process-bundle < 5.4
+# Processes of the functional tests, loaded by TestKernel
 configurations:
     test.process:
         description: 'Process used by the functional tests'
@@ -223,7 +222,7 @@ configurations:
             data:
                 task: file_reader
                 options:
-                    filename: '/nonexistent/file.txt'
+                    file_path: '/nonexistent/file.txt'
     test.notification:
         public: false
         options:
@@ -242,7 +241,7 @@ configurations:
             data:
                 task: file_reader
                 options:
-                    filename: '/nonexistent/file.txt'
+                    file_path: '/nonexistent/file.txt'
     test.logs_retention:
         public: false
         options:
