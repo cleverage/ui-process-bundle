@@ -21,7 +21,6 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
 use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
@@ -51,7 +50,6 @@ use CleverAge\UiProcessBundle\Twig\Extension\MD5Extension;
 use CleverAge\UiProcessBundle\Twig\Extension\ProcessExecutionExtension;
 use CleverAge\UiProcessBundle\Twig\Extension\ProcessExtension;
 use CleverAge\UiProcessBundle\Validator\IsValidProcessCodeValidator;
-use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -80,7 +78,6 @@ use Symfony\Component\Messenger\Worker;
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
 #[UsesClass(UploadDirectoryParameterPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(LogRecordCrudController::class)]
@@ -200,10 +197,6 @@ class ProcessExecuteWorkerTest extends FunctionalTestCase
 
     private function createFailureTransportClient(): void
     {
-        $version = InstalledVersions::getVersion('symfony/messenger') ?? '';
-        if (version_compare($version, '6.4.5', '<')) {
-            self::markTestSkipped('Before Symfony 6.4.5, a message already sent to a failure transport is sent again.');
-        }
         // Messenger failure transport, as configured by the Symfony recipe
         $this->createTestClient(['framework' => ['messenger' => [
             'failure_transport' => 'failed',

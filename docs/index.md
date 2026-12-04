@@ -23,7 +23,9 @@
 
 ## Prerequisite
 
-CleverAge/ProcessBundle must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
+PHP 8.3 or later and Symfony 7.4 or 8.x are required.
+
+CleverAge/ProcessBundle 6 must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
 
 This bundle provides a web UI, built on [EasyAdmin](https://symfony.com/bundles/EasyAdminBundle/current/index.html),
 on top of the process bundle. It does not provide any process task. Its features are:
@@ -116,21 +118,10 @@ To configure the security in your application instead (e.g. on a dedicated firew
 
 ### Database
 
-Supported databases: **MySQL / MariaDB** and **PostgreSQL** (maintained versions).
+Supported databases: **MySQL / MariaDB** and **PostgreSQL** (maintained versions), with Doctrine ORM 3.5 or later.
 
 The tables and columns of the entities have explicit names, those created by the migrations of the bundle: they do
 not depend on the Doctrine naming strategy of the application.
-
-With Doctrine ORM 2, the lazy ghost objects must be enabled (also set by the Symfony recipe of the DoctrineBundle): the
-entities of the bundle have readonly properties, which the legacy proxies of ORM 2 cannot handle. Without it, the
-container compilation fails with an explicit message. Doctrine ORM 3 always uses lazy ghost (or native lazy) objects.
-
-```yaml
-# config/packages/doctrine.yaml, with Doctrine ORM 2 only
-doctrine:
-    orm:
-        enable_lazy_ghost_objects: true
-```
 
 The bundle registers its own Doctrine migrations (`CleverAge\UiProcessBundle\Migrations`). Run them, then create a
 first user:

@@ -27,7 +27,7 @@ final class DatabaseSchema
         // Doctrine ORM 3.8+ with DBAL 4.5+: not using the schema editor API is deprecated. Only for the schema of the
         // tests: the migrations job validates the schema of the migrations without it (TestKernel)
         $configuration = $entityManager->getConfiguration();
-        // @phpstan-ignore function.alreadyNarrowedType, function.alreadyNarrowedType (lowest dependencies: ORM 2, DBAL 3)
+        // @phpstan-ignore function.alreadyNarrowedType, function.alreadyNarrowedType (lowest dependencies: ORM < 3.8, DBAL < 4.5)
         if (method_exists($configuration, 'setUseSchemaEditorApi') && method_exists(Schema::class, 'edit')) {
             $configuration->setUseSchemaEditorApi(true);
         }

@@ -30,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 final readonly class MonologFilterLevelPass implements CompilerPassInterface
 {
     /** Filter handler => wrapped handler of the bundle */
-    public const FILTERS = [
+    public const array FILTERS = [
         'monolog.handler.pb_ui_file_filter' => 'cleverage_ui_process.monolog_handler.process',
         'monolog.handler.pb_ui_orm_filter' => 'cleverage_ui_process.monolog_handler.doctrine_process',
     ];

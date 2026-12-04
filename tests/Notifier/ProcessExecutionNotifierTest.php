@@ -42,7 +42,7 @@ use Symfony\Component\Notifier\Recipient\RecipientInterface;
 #[UsesClass(ProcessExecutionNotification::class)]
 class ProcessExecutionNotifierTest extends TestCase
 {
-    private const DEFAULT_OPTIONS = [
+    private const array DEFAULT_OPTIONS = [
         'enabled' => true,
         'statuses' => ['failed', 'finish_with_report'],
         'channels' => [],
@@ -219,11 +219,11 @@ class ProcessExecutionNotifierTest extends TestCase
      */
     private function createNotifier(array $defaultOptions = self::DEFAULT_OPTIONS, array $processOptions = [], array $adminRecipients = []): ProcessExecutionNotifier
     {
-        $channel = new class($this->sent) implements ChannelInterface {
+        $channel = new readonly class($this->sent) implements ChannelInterface {
             /**
              * @param \ArrayObject<int, array{Notification, RecipientInterface, ?string}> $sent
              */
-            public function __construct(private readonly \ArrayObject $sent)
+            public function __construct(private \ArrayObject $sent)
             {
             }
 

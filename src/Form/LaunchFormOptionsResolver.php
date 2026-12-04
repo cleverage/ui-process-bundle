@@ -62,12 +62,12 @@ final class LaunchFormOptionsResolver
     /**
      * The form options of a launch form field that break the mapping of the context or the default values.
      */
-    private const UNSUPPORTED_FIELD_OPTIONS = ['data', 'mapped', 'property_path', 'inherit_data'];
+    private const array UNSUPPORTED_FIELD_OPTIONS = ['data', 'mapped', 'property_path', 'inherit_data'];
 
     /**
      * The deprecated UI options, with their replacement.
      */
-    private const DEPRECATED_OPTIONS = [
+    private const array DEPRECATED_OPTIONS = [
         'entrypoint_type' => '"form.input.type"',
         'constraints' => '"form.constraints"',
         'default' => '"form.input.default" and "form.context.<key>.default"',

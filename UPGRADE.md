@@ -1,6 +1,19 @@
 Upgrade Guide
 =============
 
+## v4.0
+
+### PHP, Symfony and ProcessBundle versions
+
+PHP 8.2 and Symfony 6.4 are no longer supported: upgrade to PHP 8.3 or later, to Symfony 7.4 or 8.x and to
+`cleverage/process-bundle` 6 (see its `UPGRADE.md`) before installing v4.0 (Composer keeps the bundle on v3
+otherwise).
+
+### Doctrine ORM 3
+
+Doctrine ORM 2 is no longer supported: upgrade to Doctrine ORM 3.5 or later. The
+`doctrine.orm.enable_lazy_ghost_objects` setting required with ORM 2 is no longer checked by the bundle.
+
 ## v3.5
 
 ### Deprecated UI options of the launch form
