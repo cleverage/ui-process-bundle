@@ -191,6 +191,12 @@ the application one, so `enable_csrf: false` in your `main` firewall is overridd
 `cleverage_ui_process.security.configure_firewall` to `false` and configure the firewall in your application, without
 `enable_csrf` (see [configuring the security in your application](docs/reference/03-users_and_security.md#configuring-the-security-in-your-application)).
 
+### API token generation
+
+The "generateToken" action of the users (edit page) is now a POST form with a CSRF token per user and a confirmation:
+the route `/process/user/{id}/generate-token` only accepts POST requests with a valid `csrfToken` query parameter
+(`403` otherwise). Generate the API tokens from the button of the user edit page; the direct GET URL answers `405`.
+
 ## v3.5
 
 ### Deprecated UI options of the launch form
