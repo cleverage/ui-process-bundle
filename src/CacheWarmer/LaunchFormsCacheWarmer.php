@@ -19,11 +19,12 @@ use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 /**
  * Checks the "ui", "notification" and "logs" options of every process on cache:clear / cache:warmup, so that an invalid
  * option fails there instead of where it is used (process list, launch page, notification, purge of the logs), each of
- * them being resolved on its own (ProcessConfigurationsManager).
+ * them being resolved on its own (ProcessConfigurationsManager). A UI option removed in 4.0 ("entrypoint_type",
+ * "default", "constraints") fails with a message naming its replacement.
  *
- * Resolves the launch form of the processes declaring the "form" UI option too, so that a launch form with an invalid
- * structure (types, keys, file fields, default values of the enum fields, constraints, conflicts with the deprecated
- * options, checked by LaunchFormOptionsResolver) fails there instead of on the launch page.
+ * Resolves the launch form of the processes declaring the "form" UI option or launched with the "form" mode too, so
+ * that a launch form with an invalid structure (types, keys, file fields, default values of the enum fields,
+ * constraints, checked by LaunchFormOptionsResolver) fails there instead of on the launch page.
  *
  * The form itself is not built here: building it may depend on the runtime (database, current user, request), so the
  * options of the form types, the default values and the constraint validators are checked when the launch form is
@@ -49,8 +50,7 @@ final readonly class LaunchFormsCacheWarmer implements CacheWarmerInterface
         $configurations = [...$this->processConfigurationsManager->getPublicProcesses(), ...$this->processConfigurationsManager->getPrivateProcesses()];
         foreach ($configurations as $configuration) {
             $this->checkOptions($configuration->getCode());
-            // The launch form is displayed in the "form" launch mode, with the "form" option or the deprecated ones
-            // (e.g. a reserved "execution_user" key in "default.context"): it was only checked with the "form" option
+            // The launch form is displayed in the "form" launch mode, the "form" option is checked whenever it is given
             $ui = $configuration->getOptions()['ui'] ?? null;
             $formMode = 'form' === ($this->processConfigurationsManager->getUiOptions($configuration->getCode())['ui_launch_mode'] ?? null);
             if ($formMode || (\is_array($ui) && \array_key_exists('form', $ui))) {
@@ -72,14 +72,10 @@ final readonly class LaunchFormsCacheWarmer implements CacheWarmerInterface
 
     private function checkLaunchForm(string $processCode): void
     {
-        // The deprecations of the UI options are triggered when the launch form is displayed
-        set_error_handler(static fn (): bool => true, \E_USER_DEPRECATED);
         try {
             $this->processConfigurationsManager->getLaunchFormOptions($processCode);
         } catch (\Throwable $e) {
-            throw new \LogicException(\sprintf('The launch form ("form" UI option, or the deprecated "entrypoint_type", "default" and "constraints" ones) of the process "%s" is invalid: %s', $processCode, $e->getMessage()), 0, $e);
-        } finally {
-            restore_error_handler();
+            throw new \LogicException(\sprintf('The launch form ("form" UI option) of the process "%s" is invalid: %s', $processCode, $e->getMessage()), 0, $e);
         }
     }
 }

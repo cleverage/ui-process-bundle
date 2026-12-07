@@ -13,10 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Message;
 
-/**
- * @final since 3.3
- */
-readonly class ProcessExecuteMessage
+final readonly class ProcessExecuteMessage
 {
     /**
      * @param array<string, mixed> $context

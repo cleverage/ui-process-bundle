@@ -59,7 +59,7 @@ class LaunchTypeTest extends TypeTestCase
     {
         $registry = new ProcessConfigurationRegistry([
             'text.process' => $this->rawProcess(),
-            'file.process' => $this->rawProcess(['ui' => ['entrypoint_type' => 'file']], 'data'),
+            'file.process' => $this->rawProcess(['ui' => ['form' => ['input' => ['type' => FileType::class]]]], 'data'),
             'fields.process' => $this->rawProcess(['ui' => ['ui_launch_mode' => 'form', 'form' => [
                 'input' => ['options' => ['required' => false]],
                 'context' => [
@@ -107,13 +107,7 @@ class LaunchTypeTest extends TypeTestCase
 
     public function testFileInput(): void
     {
-        $form = null;
-        $deprecations = $this->collectDeprecations(function () use (&$form): void {
-            $form = $this->factory->create(LaunchType::class, null, ['process_code' => 'file.process']);
-        });
-        self::assertInstanceOf(FormInterface::class, $form);
-
-        self::assertSame(['Since cleverage/ui-process-bundle 3.5: The "entrypoint_type" UI option of the process "file.process" is deprecated, use "form.input.type" instead.'], $deprecations);
+        $form = $this->factory->create(LaunchType::class, null, ['process_code' => 'file.process']);
 
         self::assertInstanceOf(FileType::class, $this->getInnerType($form->get('input')));
         self::assertTrue($form->get('input')->getConfig()->getRequired(), 'The process has an entry point');
@@ -303,25 +297,16 @@ class LaunchTypeTest extends TypeTestCase
     }
 
     /**
-     * The launch form already resolved by the caller is not resolved again.
+     * The launch form already resolved by the caller is not resolved again: the one of another process is used here.
      */
     public function testResolvedLaunchForm(): void
     {
-        $registry = new ProcessConfigurationRegistry(['file.process' => $this->rawProcess(['ui' => ['entrypoint_type' => 'file']], 'data')], 'stop');
-        $launchForm = null;
-        $resolutionDeprecations = $this->collectDeprecations(static function () use ($registry, &$launchForm): void {
-            $launchForm = (new ProcessConfigurationsManager($registry))->getLaunchFormOptions('file.process');
-        });
-        self::assertSame(['Since cleverage/ui-process-bundle 3.5: The "entrypoint_type" UI option of the process "file.process" is deprecated, use "form.input.type" instead.'], $resolutionDeprecations);
+        $registry = new ProcessConfigurationRegistry(['other.process' => $this->rawProcess(['ui' => ['form' => ['input' => ['type' => FileType::class]]]], 'data')], 'stop');
+        $launchForm = (new ProcessConfigurationsManager($registry))->getLaunchFormOptions('other.process');
         self::assertIsArray($launchForm);
 
-        $form = null;
-        $deprecations = $this->collectDeprecations(function () use (&$form, $launchForm): void {
-            $form = $this->factory->create(LaunchType::class, null, ['process_code' => 'file.process', 'launch_form' => $launchForm]);
-        });
+        $form = $this->factory->create(LaunchType::class, null, ['process_code' => 'text.process', 'launch_form' => $launchForm]);
 
-        self::assertSame([], $deprecations);
-        self::assertInstanceOf(FormInterface::class, $form);
         self::assertInstanceOf(FileType::class, $this->getInnerType($form->get('input')));
     }
 
@@ -335,26 +320,6 @@ class LaunchTypeTest extends TypeTestCase
     {
         $this->expectException(MissingOptionsException::class);
         $this->factory->create(LaunchType::class);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function collectDeprecations(\Closure $callback): array
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
     }
 
     private function getReservedKeys(mixed $entryOptions): mixed

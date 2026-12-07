@@ -19,12 +19,12 @@ configurations:
         options:
             ui:
                 ui_launch_mode: form
-                entrypoint_type: text
-                default:
-                    input: 'default input'
+                form:
+                    input:
+                        default: 'default input'
                     context:
-                        - key: 'key1'
-                          value: 'value1'
+                        key1:
+                            default: 'value1'
         tasks:
             data:
                 task: dummy
@@ -34,15 +34,16 @@ configurations:
         options:
             ui:
                 ui_launch_mode: form
-                constraints:
-                    - Collection:
-                          fields:
-                              input: ~
-                              context:
-                                  - Collection:
-                                        fields:
-                                            key1:
-                                                - NotBlank: ~
+                form:
+                    constraints:
+                        - Collection:
+                              fields:
+                                  input: ~
+                                  context:
+                                      - Collection:
+                                            fields:
+                                                key1:
+                                                    - NotBlank: ~
         tasks:
             data:
                 task: dummy
@@ -207,7 +208,9 @@ configurations:
         options:
             ui:
                 ui_launch_mode: form
-                entrypoint_type: file
+                form:
+                    input:
+                        type: Symfony\Component\Form\Extension\Core\Type\FileType
         tasks:
             data:
                 task: dummy

@@ -29,33 +29,9 @@ class MD5ExtensionTest extends TestCase
             (new MD5Extension())->getFilters()
         );
 
-        // Prefixed names, and the former ones, deprecated
+        // Prefixed names only (the former ones are removed in 4.0)
         self::assertSame([
             ['cleverage_ui_process_md5', [MD5ExtensionRuntime::class, 'md5'], false],
-            ['md5', [MD5ExtensionRuntime::class, 'md5'], true],
         ], $filters);
-    }
-
-    public function testFormerNamesAreDeprecated(): void
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            foreach ((new MD5Extension())->getFilters() as $filter) {
-                if ($filter->isDeprecated()) {
-                    $filter->triggerDeprecation();
-                }
-            }
-        } finally {
-            restore_error_handler();
-        }
-
-        self::assertSame([
-            'Since cleverage/ui-process-bundle 3.3: Twig Filter "md5" is deprecated; use "cleverage_ui_process_md5" instead.',
-        ], $deprecations);
     }
 }

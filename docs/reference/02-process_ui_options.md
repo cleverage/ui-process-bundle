@@ -28,14 +28,6 @@ cleverage_process:
                             <key>: <null|field spec>    # same keys as "input"
                         allow_extra_context: <bool>     # default: true
                         constraints: <array of constraints>
-                    # Deprecated since 3.5, use "form" instead
-                    entrypoint_type: <text|file>
-                    default:
-                        input: <mixed>
-                        context:
-                            - key: <string>
-                              value: <string>
-                    constraints: <array of constraints>
             tasks:
                 # ...
 ```
@@ -43,15 +35,20 @@ cleverage_process:
 Every key is optional: a process without `options.ui` is displayed and launched with a confirmation modal. Unknown
 keys, or invalid values, raise an options resolver error when the process list is displayed. The `ui`, `notification`
 and `logs` options are resolved separately: an invalid one does not break the others (e.g. an invalid `ui` option does
-not prevent the notification of the executions nor the purge of the logs). The `form` option (and its interaction with
-the deprecated options) is not resolved by the process list.
+not prevent the notification of the executions nor the purge of the logs). The `form` option is not resolved by the
+process list.
+
+The `entrypoint_type`, `default` and `constraints` options, deprecated since 3.5, are removed in 4.0: a process still
+using one of them fails with a message naming its replacement, e.g. `The "entrypoint_type" UI option of the process
+"app.import" was removed in 4.0: use "form.input.type" instead (see UPGRADE.md).` (see
+[migrating from the removed options](#migrating-from-the-removed-options)).
 
 An optional cache warmer checks these options on `cache:clear` and `cache:warmup`, with a message naming the process:
 the `ui` (except `form`), `notification` and `logs` options of every process (the other keys of `options` are free, for
 other bundles or the application, and ignored); the
-structure of the launch form (`form` option, or the deprecated options of a process launched with the `form` mode):
+structure of the launch form (`form` option, or the default launch form of a process launched with the `form` mode):
 types, keys (e.g. a reserved `execution_user` context key), file fields, default values of the enum fields,
-constraints, conflicts with the deprecated options. The warmer does not run on the automatic rebuild of the container in debug mode, and
+constraints. The warmer does not run on the automatic rebuild of the container in debug mode, and
 `cache:warmup --no-optional-warmers` skips it (e.g. when the environment variables used by the process options are not
 available at build time).
 
@@ -72,9 +69,6 @@ Options
 | `target`          | `string`, `null` | `null`                             | Free label describing where the data goes. Displayed in the process list and in the executions list.                               |
 | `ui_launch_mode`  | `string`, `null` | `modal`                            | Behaviour of the "Launch" (rocket) action of the process list. See [launch modes](#launch-modes).                                   |
 | `form`            | `array`          | `[]`                               | Fields, default values and constraints of the launch form (`form` launch mode only). See [form fields](#form-fields).              |
-| `entrypoint_type` | `string`         | `text`                             | *Deprecated since 3.5, use `form.input.type`.* `text` or `file`: type of the `input` field of the launch form.                     |
-| `default`         | `array`          | `{input: null, context: []}`       | *Deprecated since 3.5, use `form.input.default` and `form.context.<key>.default`.* See [default values](#default-values).          |
-| `constraints`     | `array`          | `[]`                               | *Deprecated since 3.5, use `form.constraints`.* Constraints applied to the launch form. See [constraints](#constraints).            |
 | `run`             | `mixed`          | `null`                             | Accepted for backward compatibility, not used.                                                                                      |
 
 Process visibility
@@ -101,7 +95,7 @@ the form.
 In every mode, the process is not executed by the web request: a message is dispatched to the `execute_process`
 Messenger transport and a worker runs it (see [messenger](08-messenger.md)). The UI adds the email of the connected
 user to the process context, under the `execution_user` key: this key is reserved, it cannot be set by the launch form
-(see [free context pairs](#free-context-pairs)), declared in `form.context` or in `default.context`.
+(see [free context pairs](#free-context-pairs)) nor declared in `form.context`.
 
 ### Launch form
 
@@ -157,7 +151,7 @@ options:
 
 | Key                        | Type                   | Default | Description                                                                                                      |
 |----------------------------|------------------------|---------|------------------------------------------------------------------------------------------------------------------|
-| `form.input`               | field spec, `null`     | `null`  | The `input` field. `null`: a `TextType` field (or the deprecated `entrypoint_type`).                             |
+| `form.input`               | field spec, `null`     | `null`  | The `input` field. `null`: a `TextType` field without default value.                                             |
 | `form.context`             | map of field specs     | `[]`    | The declared context fields, by context key, in their display order. `null` is a `TextType` field without default. |
 | `form.allow_extra_context` | `bool`                 | `true`  | Whether free key/value pairs can be added to the context, for the keys that are not declared.                   |
 | `form.constraints`         | `array`                | `[]`    | Constraints applied to the whole form data, see [constraints](#constraints).                                     |
@@ -185,7 +179,7 @@ the launch form is displayed (see [YAML configuration](#yaml-configuration)).
 
 ### Constraints of a field
 
-`options.constraints` uses the same syntax as the [`constraints`](#constraints) option: a list of constraint short
+`options.constraints` uses the same syntax as the [`form.constraints`](#constraints) option: a list of constraint short
 names (or FQCN) with their options. A violation is displayed under the field.
 
 The `extensions` option of the `File` constraint also checks the detected MIME type of the file. A CSV file is
@@ -265,39 +259,10 @@ launched.
 > ("cannot be used as a process context value") and the process is not launched. Prefer a `ChoiceType` field with scalar choices (e.g. the
 > identifiers of the entities).
 
-Default values
---------------
-
-*Deprecated since 3.5, use `form.input.default` and `form.context.<key>.default` (see
-[migrating from the deprecated options](#migrating-from-the-deprecated-options)).*
-
-`default.input` pre-fills the input field. It is ignored when `entrypoint_type` is `file` (a file field cannot be
-pre-filled).
-
-`default.context` is a list of `key`/`value` pairs (both required) pre-filling the context collection. The user can
-change, remove or add pairs before launching. A pair whose key is declared in `form.context` pre-fills this field (if
-the field has no `default`); when a key appears several times, the last pair wins.
-
-```yaml
-options:
-    ui:
-        ui_launch_mode: form
-        entrypoint_type: text
-        default:
-            input: 'Steven King'
-            context:
-                - key: firstname
-                  value: Steven
-                - key: lastname
-                  value: King
-```
-
 Constraints
 -----------
 
-*The `constraints` option is deprecated since 3.5, use `form.constraints`, which has the same syntax.*
-
-`form.constraints` (or the deprecated `constraints`) uses the same syntax as the [ValidatorTask](https://github.com/cleverage/process-bundle/blob/main/docs/reference/tasks/validator_task.md)
+`form.constraints` uses the same syntax as the [ValidatorTask](https://github.com/cleverage/process-bundle/blob/main/docs/reference/tasks/validator_task.md)
 of the process bundle (and as Symfony YAML validation mapping): a list of constraint short names (or FQCN) with their
 options. Constraints are applied to the whole form data, which is an array with two keys:
 - `input`: the data of the input field (e.g. a string, or the `UploadedFile` object of a `FileType` field),
@@ -343,25 +308,16 @@ Note that the `Collection` constraint rejects missing and extra fields by defaul
 
 See the [form with file upload](../cookbooks/form_file_upload.md) cookbook for a complete example.
 
-Migrating from the deprecated options
--------------------------------------
+Migrating from the removed options
+---------------------------------
 
-Since 3.5, `entrypoint_type`, `default` and `constraints` are deprecated (a deprecation is triggered each time the
-launch form of the process is displayed, when the option is set, even to an empty value), and will be removed in 4.0:
+The `entrypoint_type`, `default` and `constraints` options, deprecated since 3.5, are removed in 4.0:
 
-| Deprecated option   | Replacement                                                                                   |
-|---------------------|-----------------------------------------------------------------------------------------------|
-| `entrypoint_type`   | `form.input.type`                                                                             |
-| `default.input`     | `form.input.default`                                                                          |
-| `default.context`   | `form.context.<key>.default` (or a free pair with `form.allow_extra_context`)                 |
-| `constraints`       | `form.constraints`                                                                            |
-
-Until then, the deprecated options are folded into `form`. Mixing a deprecated option and its replacement raises an
-`InvalidOptionsException`:
-- `entrypoint_type` with `form.input`;
-- `constraints` with `form.constraints` (even empty);
-- `default.input` with `form.input.default`;
-- a `default.context` pair with the `default` of the same declared key;
-- a `default.context` pair whose key is not declared, with `form.allow_extra_context: false`.
+| Removed option    | Replacement                                                                       |
+|-------------------|-----------------------------------------------------------------------------------|
+| `entrypoint_type` | `form.input.type` (`file`: `Symfony\Component\Form\Extension\Core\Type\FileType`) |
+| `default.input`   | `form.input.default`                                                              |
+| `default.context` | `form.context.<key>.default`                                                      |
+| `constraints`     | `form.constraints` (same syntax)                                                  |
 
 See the [upgrade guide](../../UPGRADE.md) for an example.
