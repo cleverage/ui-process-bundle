@@ -15,6 +15,9 @@ Latest
 * [#317](https://github.com/cleverage/ui-process-bundle/issues/317) Documentation: the root of the configuration of `cleverage/process-bundle` 6 is `cleverage_process` (cleverage/process-bundle#111), in the documentation and the bug report template.
 * [#318](https://github.com/cleverage/ui-process-bundle/issues/318) `CleverAgeUiProcessBundle` extends `AbstractBundle`: the configuration tree (`configure()`), the configuration of the other bundles (`prependExtension()`) and the loading of the services (`loadExtension()`) move from the internal `Configuration` and `CleverAgeUiProcessExtension` classes, removed, to the bundle, and the service definitions are written in PHP (`config/services/*.php`, analysed by PHPStan, Rector and PHP-CS-Fixer) instead of YAML (cleverage/process-bundle#277). Same service ids and definitions. The default of `logs.database_level` and `logs.file_level` is `null` in the configuration tree (`config:dump-reference`, `debug:config`), resolved when the services are loaded to `Debug` in the `dev` environment and to `Info` otherwise, as before; an explicit `null` now selects this default (it was rejected). Update documentation and tests.
 
+### Fixes
+* [#328](https://github.com/cleverage/ui-process-bundle/issues/328) `easycorp/easyadmin-bundle` 5.0.2 or later is required: with 5.0.0 and 5.0.1, the confirm button of the confirmation modal of the actions rendered as a POST form ("Stop the process" and "Mark as failed" of the process executions list, "Generate Token" of the users) sent no request.
+
 v3.7
 ------
 
