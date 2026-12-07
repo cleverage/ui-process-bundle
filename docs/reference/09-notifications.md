@@ -50,7 +50,7 @@ clever_age_ui_process:
         statuses: [failed, finish_with_report] # default
 
 # config/packages/process/app.daily_import.yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.daily_import:
             options:

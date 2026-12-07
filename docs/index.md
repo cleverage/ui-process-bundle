@@ -180,7 +180,7 @@ The way each process is displayed and launched from the UI is configured in the 
 `options.ui` (see [process UI options](reference/02-process_ui_options.md)):
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.import_products:
             entry_point: read

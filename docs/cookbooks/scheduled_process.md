@@ -6,7 +6,7 @@ without any deployment.
 
 ```yaml
 # config/packages/process/app.purge_authors.yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.purge_authors:
             description: 'Remove the authors with a given lastname, and their books'

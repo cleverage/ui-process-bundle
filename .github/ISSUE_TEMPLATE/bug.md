@@ -15,7 +15,7 @@ assignees: ''
 <!-- Process configuration involved, if any: minimal, ideally a demo.* process from https://github.com/cleverage/process-bundle-demo -->
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         demo.<name>:
             tasks:

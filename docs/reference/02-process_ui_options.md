@@ -9,7 +9,7 @@ YAML Configuration
 ------------------
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         <process_code>:
             public: <true|false>

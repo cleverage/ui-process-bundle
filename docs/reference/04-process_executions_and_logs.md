@@ -316,7 +316,7 @@ clever_age_ui_process:
         file_max_days: 180
 
 # A process whose logs are kept longer
-clever_age_process:
+cleverage_process:
     configurations:
         app.daily_import:
             options:

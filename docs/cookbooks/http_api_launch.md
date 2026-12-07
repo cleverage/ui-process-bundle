@@ -6,7 +6,7 @@ HTTP request. Here, the calling application asks to fetch the communes of a post
 
 ```yaml
 # config/packages/process/app.fetch_communes.yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.fetch_communes:
             description: 'Fetch the communes of a postal code'
