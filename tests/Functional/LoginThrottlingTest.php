@@ -26,11 +26,9 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\Security\LoginController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
 use CleverAge\UiProcessBundle\Controller\ProcessExecuteController;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
@@ -71,13 +69,12 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[CoversClass(LoginThrottlingPass::class)]
 #[CoversClass(HttpProcessExecutionRequestRateLimiter::class)]
 #[CoversClass(PeekableHttpProcessExecutionRequestRateLimiter::class)]
-#[CoversClass(CleverAgeUiProcessExtension::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
 #[UsesClass(HttpProcessExecutionAuthenticator::class)]
 #[UsesClass(LoginController::class)]
 #[UsesClass(ProcessExecuteController::class)]
 #[UsesClass(UploadedFileManager::class)]
-#[UsesClass(CleverAgeUiProcessBundle::class)]
+#[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
 #[UsesClass(UploadedFileSubscriber::class)]
@@ -90,7 +87,6 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(ProcessExecutionCrudController::class)]
 #[UsesClass(ProcessScheduleCrudController::class)]
 #[UsesClass(UserCrudController::class)]
-#[UsesClass(Configuration::class)]
 #[UsesClass(ProcessExecution::class)]
 #[UsesClass(User::class)]
 #[UsesClass(ProcessEventSubscriber::class)]

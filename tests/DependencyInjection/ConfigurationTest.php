@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\DependencyInjection;
 
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
+use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,22 +22,14 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
 
-#[CoversClass(Configuration::class)]
+#[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(NotificationTrigger::class)]
 class ConfigurationTest extends TestCase
 {
     /**
-     * @return iterable<string, array{string, string}>
+     * The default log levels are null: they depend on the kernel environment, resolved when the extension is loaded.
      */
-    public static function provideEnvironments(): iterable
-    {
-        yield 'dev' => ['dev', 'Debug'];
-        yield 'prod' => ['prod', 'Info'];
-        yield 'test' => ['test', 'Info'];
-    }
-
-    #[DataProvider('provideEnvironments')]
-    public function testDefaultConfiguration(string $env, string $expectedLevel): void
+    public function testDefaultConfiguration(): void
     {
         self::assertSame(
             [
@@ -47,8 +39,8 @@ class ConfigurationTest extends TestCase
                 ],
                 'logs' => [
                     'store_in_database' => true,
-                    'database_level' => $expectedLevel,
-                    'file_level' => $expectedLevel,
+                    'database_level' => null,
+                    'file_level' => null,
                     'report_increment_level' => 'Warning',
                     'database_max_days' => null,
                     'file_max_days' => null,
@@ -68,7 +60,7 @@ class ConfigurationTest extends TestCase
                     'entity_manager' => null,
                 ],
             ],
-            $this->process($env, [])
+            $this->process([])
         );
     }
 
@@ -76,7 +68,7 @@ class ConfigurationTest extends TestCase
     {
         self::assertSame(
             'clever_age_ui_process',
-            (new Configuration('prod'))->getConfigTreeBuilder()->buildTree()->getName()
+            ExtensionLoader::getConfiguration()->getConfigTreeBuilder()->buildTree()->getName()
         );
     }
 
@@ -114,7 +106,7 @@ class ConfigurationTest extends TestCase
                     'entity_manager' => 'process_ui',
                 ],
             ],
-            $this->process('dev', [
+            $this->process([
                 'security' => ['roles' => ['ROLE_ADMIN', 'ROLE_OPERATOR'], 'configure_firewall' => false],
                 'logs' => [
                     'store_in_database' => false,
@@ -138,13 +130,13 @@ class ConfigurationTest extends TestCase
 
     public function testPartialConfigurationKeepsOtherDefaults(): void
     {
-        $config = $this->process('dev', ['logs' => ['file_level' => 'Error']]);
+        $config = $this->process(['logs' => ['file_level' => 'Error']]);
 
         self::assertSame(
             [
                 'file_level' => 'Error',
                 'store_in_database' => true,
-                'database_level' => 'Debug',
+                'database_level' => null,
                 'report_increment_level' => 'Warning',
                 'database_max_days' => null,
                 'file_max_days' => null,
@@ -158,7 +150,7 @@ class ConfigurationTest extends TestCase
     {
         $processor = new Processor();
         /** @var array<string, array<string, mixed>> $config */
-        $config = $processor->processConfiguration(new Configuration('prod'), [
+        $config = $processor->processConfiguration(ExtensionLoader::getConfiguration(), [
             ['design' => ['logo_path' => 'first.png'], 'logs' => ['store_in_database' => false]],
             ['design' => ['logo_path' => 'second.png']],
         ]);
@@ -226,12 +218,12 @@ class ConfigurationTest extends TestCase
     }
 
     /**
-     * Levels kept as is (validated by the extension, see CleverAgeUiProcessExtensionTest).
+     * Levels kept as is (validated by the extension, see LoadExtensionTest).
      */
     #[DataProvider('provideValidLevels')]
     public function testValidLevel(string $option, int|string $level): void
     {
-        $config = $this->process('prod', ['logs' => [$option => $level]]);
+        $config = $this->process(['logs' => [$option => $level]]);
 
         self::assertIsArray($config['logs']);
         self::assertSame($level, $config['logs'][$option]);
@@ -246,7 +238,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        $this->process('prod', $config);
+        $this->process($config);
     }
 
     /**
@@ -254,10 +246,10 @@ class ConfigurationTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function process(string $env, array $config): array
+    private function process(array $config): array
     {
         /** @var array<string, mixed> $processedConfig */
-        $processedConfig = (new Processor())->processConfiguration(new Configuration($env), [$config]);
+        $processedConfig = (new Processor())->processConfiguration(ExtensionLoader::getConfiguration(), [$config]);
 
         return $processedConfig;
     }
