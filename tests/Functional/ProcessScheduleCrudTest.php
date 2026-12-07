@@ -21,6 +21,7 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
@@ -69,6 +70,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(LaunchFormOptionsResolver::class)]
 #[UsesClass(LaunchType::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]

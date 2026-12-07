@@ -110,6 +110,9 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(LoginController::class)
         ->public()
+        ->args([
+            '$csrfTokenManager' => service('security.csrf.token_manager')->nullOnInvalid(),
+        ])
         ->call('setContainer', [service(ContainerInterface::class)])
         // With the service of the argument of the action
         ->tag('controller.service_arguments', ['action' => '__invoke', 'argument' => 'authenticationUtils', 'id' => 'security.authentication_utils'])

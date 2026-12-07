@@ -20,6 +20,7 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
@@ -74,6 +75,7 @@ use Symfony\Component\Messenger\Worker;
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(LogRecordCrudController::class)]
 #[UsesClass(ProcessDashboardController::class)]

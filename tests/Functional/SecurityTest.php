@@ -29,6 +29,7 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\Security\LoginController;
 use CleverAge\UiProcessBundle\Controller\Admin\Security\LogoutController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
@@ -41,6 +42,7 @@ use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use CleverAge\UiProcessBundle\Manager\ProcessExecutionManager;
 use CleverAge\UiProcessBundle\Monolog\Handler\DoctrineProcessHandler;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
+use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionRequestRateLimiter;
@@ -83,6 +85,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(ProcessContextType::class)]
 #[UsesClass(LaunchType::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(HttpProcessExecutionRequestRateLimiter::class)]
 #[UsesClass(PeekableHttpProcessExecutionRequestRateLimiter::class)]
@@ -92,6 +95,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(DoctrineProcessHandler::class)]
 #[UsesClass(ProcessHandler::class)]
 #[UsesClass(ProcessExecutionManager::class)]
+#[UsesClass(NotificationTrigger::class)]
 class SecurityTest extends FunctionalTestCase
 {
     /**
@@ -162,14 +166,93 @@ class SecurityTest extends FunctionalTestCase
         self::assertResponseRedirects('http://localhost/process/login');
     }
 
+    public function testLoginWithAnInvalidCsrfToken(): void
+    {
+        $this->createUser('admin@example.com', ['ROLE_ADMIN'], 'secret');
+
+        $crawler = $this->client->request('GET', '/process/login');
+        self::assertCount(1, $crawler->filter('input[type="hidden"][name="_csrf_token"]'));
+        $form = $crawler->filter('form')->form(['_username' => 'admin@example.com', '_password' => 'secret']);
+        $form['_csrf_token'] = 'invalid';
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('http://localhost/process/login');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.alert-danger', 'Invalid CSRF token.');
+        $this->client->request('GET', '/process');
+        self::assertResponseRedirects('http://localhost/process/login');
+    }
+
+    public function testLoginWithoutCsrfToken(): void
+    {
+        $this->createUser('admin@example.com', ['ROLE_ADMIN'], 'secret');
+
+        $this->client->request('POST', '/process/login', ['_username' => 'admin@example.com', '_password' => 'secret']);
+
+        self::assertResponseRedirects('http://localhost/process/login');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.alert-danger', 'Invalid CSRF token.');
+        $this->client->request('GET', '/process');
+        self::assertResponseRedirects('http://localhost/process/login');
+    }
+
+    /**
+     * Without the CSRF protection of the framework, with a firewall configured by the application without CSRF
+     * ("security.configure_firewall: false"): the login page is still displayed, without token. The other pages of the
+     * UI require the CSRF protection (forms and actions).
+     */
+    public function testLoginWithoutTheCsrfProtection(): void
+    {
+        $this->createTestClient([
+            'framework' => ['csrf_protection' => false],
+            'cleverage_ui_process' => ['security' => ['configure_firewall' => false]],
+            'security' => [
+                'providers' => [
+                    'process_user_provider' => ['entity' => ['class' => User::class, 'property' => 'email']],
+                ],
+                'firewalls' => [
+                    'main' => [
+                        'provider' => 'process_user_provider',
+                        'form_login' => ['login_path' => 'cleverage_ui_process_login', 'check_path' => 'cleverage_ui_process_login'],
+                        'logout' => ['path' => 'cleverage_ui_process_logout', 'target' => 'cleverage_ui_process_login'],
+                    ],
+                ],
+            ],
+        ]);
+        $this->createUser('admin@example.com', ['ROLE_ADMIN'], 'secret');
+
+        $crawler = $this->client->request('GET', '/process/login');
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('input[name="_csrf_token"]'));
+        $form = $crawler->filter('form')->form(['_username' => 'admin@example.com', '_password' => 'secret']);
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/process');
+    }
+
     public function testLogout(): void
     {
         $this->login();
 
-        $this->client->request('GET', '/process/logout');
+        // Logout link of the user menu, with the CSRF token
+        $crawler = $this->client->request('GET', '/process/process-execution');
+        $link = $crawler->filter('a[href^="/process/logout?_csrf_token="]');
+        self::assertGreaterThan(0, $link->count());
+        $this->client->click($link->first()->link());
         self::assertResponseRedirects('http://localhost/process/login');
 
         $this->client->request('GET', '/process');
         self::assertResponseRedirects('http://localhost/process/login');
+    }
+
+    public function testLogoutWithoutCsrfToken(): void
+    {
+        $this->login();
+
+        $this->client->request('GET', '/process/logout');
+        self::assertResponseStatusCodeSame(403);
+
+        $this->client->request('GET', '/process/process-execution');
+        self::assertResponseIsSuccessful();
     }
 }

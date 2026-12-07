@@ -20,11 +20,13 @@ security:
             form_login:
                 login_path: cleverage_ui_process_login
                 check_path: cleverage_ui_process_login
+                enable_csrf: true
             login_throttling: ~
             logout:
                 path: cleverage_ui_process_logout
                 target: cleverage_ui_process_login
                 clear_site_data: '*'
+                enable_csrf: true
 ```
 
 This configuration is added **after** the application one, so it overrides it: the `provider`, `form_login` and `logout`
@@ -32,6 +34,16 @@ of your `main` firewall are replaced by the bundle ones (e.g. the `provider: use
 recipe), and the API token authenticator is added to it. So your application firewall must be named `main`, and it is
 dedicated to the UI. To keep the control of your security configuration, disable it, see
 [configuring the security in your application](#configuring-the-security-in-your-application).
+
+The login form is protected by a CSRF token (token id `authenticate`, parameter `_csrf_token`): the Symfony CSRF
+protection must be enabled (`framework.csrf_protection`, enabled by default when the session is; the forms and
+actions of the UI pages require it too), otherwise the container fails to compile with a message explaining it. If
+you override the login template, keep the `_csrf_token` field (the `csrf_token_intention` variable passed by
+`LoginController`).
+
+The logout is also protected by a CSRF token (token id `logout`, parameter `_csrf_token`): the logout link of the UI
+menu carries it. To link to the logout from your own templates, use `logout_path()` (or `logout_url()`), which adds the
+token, rather than `path('cleverage_ui_process_logout')`.
 
 ### Login throttling
 
@@ -73,6 +85,11 @@ firewall. Configure them in your application, on the firewall and with the provi
 - the `cleverage_ui_process.security.http_process_execution_authenticator` authenticator on the firewall covering the
   `cleverage_ui_process_http_execute` route, for the [HTTP API](06-http_api.md).
 
+The UI requires the Symfony CSRF protection in any case (`framework.csrf_protection`, enabled by default when the
+session is): the login form carries a CSRF token (token id `authenticate`), the forms and actions of its pages too.
+Enable `enable_csrf` on the `form_login` of your firewall, as below, so that the token of the login form is checked,
+and on its `logout`, so that the logout requires a token too.
+
 For instance, with the same behaviour as the bundle configuration on a firewall dedicated to the UI:
 
 ```yaml
@@ -98,11 +115,13 @@ security:
             form_login:
                 login_path: cleverage_ui_process_login
                 check_path: cleverage_ui_process_login
+                enable_csrf: true
             login_throttling: ~
             logout:
                 path: cleverage_ui_process_logout
                 target: cleverage_ui_process_login
                 clear_site_data: '*'
+                enable_csrf: true
         main:
             # ... your application firewall
 ```

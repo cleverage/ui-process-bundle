@@ -164,6 +164,33 @@ unserialized anymore. The messages of `ProcessExecuteMessage` itself queued by 3
 `ProcessExecutionRepository` is no longer marked `@final`: it was by mistake in 3.3 (its service is lazy, which needs a
 class that is not final on PHP 8.3), it can be extended.
 
+### CSRF protection of the login form and of the logout
+
+The `form_login` and `logout` configurations of the `main` firewall configured by the bundle
+(`security.configure_firewall`, enabled by default) now enable `enable_csrf`:
+
+- login form: token id `authenticate`, parameter `_csrf_token`; the login template renders the `_csrf_token` field.
+  If you override `@CleverAgeUiProcess/admin/login.html.twig` or submit the login form yourself, add the token:
+
+  ```twig
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+  ```
+
+- logout: token id `logout`, parameter `_csrf_token`; `/process/logout` without a valid token is refused (403). The
+  logout link of the UI menu carries the token. If you link to the logout from your own templates, use `logout_path()`
+  (or `logout_url()`) instead of `path('cleverage_ui_process_logout')`:
+
+  ```twig
+  <a href="{{ logout_path() }}">Logout</a>
+  ```
+
+The Symfony CSRF protection must be enabled (`framework.csrf_protection`, enabled by default when the session is),
+otherwise the container fails to compile (`The logout of the "main" firewall is protected against CSRF…`): the UI
+requires it in any case (the forms and actions of its pages use CSRF tokens). The bundle configuration is merged after
+the application one, so `enable_csrf: false` in your `main` firewall is overridden: to keep the previous behaviour, set
+`cleverage_ui_process.security.configure_firewall` to `false` and configure the firewall in your application, without
+`enable_csrf` (see [configuring the security in your application](docs/reference/03-users_and_security.md#configuring-the-security-in-your-application)).
+
 ## v3.5
 
 ### Deprecated UI options of the launch form
