@@ -1,6 +1,9 @@
 Latest
 ------
 
+## Fixes
+* [#328](https://github.com/cleverage/ui-process-bundle/issues/328) `easycorp/easyadmin-bundle` 5.0.2 or later is required: with 5.0.0 and 5.0.1, the confirm button of the confirmation modal of the actions rendered as a POST form ("Stop the process" and "Mark as failed" of the process executions list) sent no request.
+
 v3.7
 ------
 

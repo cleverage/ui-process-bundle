@@ -60,7 +60,7 @@
         "doctrine/orm": "^2.20|^3.5",
         "doctrine/persistence": "^3.1|^4",
         "dragonmantank/cron-expression": "^3.6",
-        "easycorp/easyadmin-bundle": "^5",
+        "easycorp/easyadmin-bundle": "^5.0.2",
         "monolog/monolog": "^3",
         "psr/log": "^2|^3",
         "symfony/asset": "^6.4|^7.4|^8",
