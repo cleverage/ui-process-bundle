@@ -197,6 +197,19 @@ The "generateToken" action of the users (edit page) is now a POST form with a CS
 the route `/process/user/{id}/generate-token` only accepts POST requests with a valid `csrfToken` query parameter
 (`403` otherwise). Generate the API tokens from the button of the user edit page; the direct GET URL answers `405`.
 
+### `BIGINT` id of the log records
+
+The migration `Version20261207120000` changes `log_record.id` from `INT` to `BIGINT` (and the sequence of the column on
+PostgreSQL). It rewrites the whole `log_record` table and its indexes, which are locked meanwhile (the processes writing
+their logs wait for it, and on PostgreSQL the logs list of the UI too), and needs about their size in free disk space.
+On a large table, purge the old log records first (`cleverage:ui-process:purge-logs`, see
+[log retention](docs/reference/04-process_executions_and_logs.md#log-retention)) and run the migration while no process
+runs (workers, scheduler and cron jobs stopped).
+
+Reverting it (`doctrine:migrations:migrate prev`) fails once an id over 2 147 483 647 has been generated (MySQL without
+a strict SQL mode truncates such ids instead). On MySQL and MariaDB, once those log records are purged, it succeeds but
+every following log record insert fails: the auto-increment counter stays over the maximum of an `INT`.
+
 ## v3.5
 
 ### Deprecated UI options of the launch form

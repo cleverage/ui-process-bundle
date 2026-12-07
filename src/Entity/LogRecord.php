@@ -32,7 +32,7 @@ class LogRecord
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
-    #[ORM\Column(name: 'id')]
+    #[ORM\Column(name: 'id', type: Types::BIGINT)]
     private ?int $id = null;
 
     #[ORM\Column(name: 'channel', type: Types::STRING, length: 64)]

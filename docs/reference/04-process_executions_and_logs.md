@@ -187,6 +187,10 @@ When `store_in_database` is `true` (default), log records are also stored in the
 | `context`   | Log record context (limited, see below).      |
 | `createdAt` | Date of the log record.                       |
 
+The `id` of the table is a `BIGINT` (auto-increment, or a sequence on PostgreSQL): its values are not reused after a
+purge, an `INT` could be exhausted by an application logging a lot (2 147 483 647 log records, about 7 months at 10
+million log records a day).
+
 The lengths are counted in characters (Unicode code points, as MySQL and PostgreSQL do): an emoji or a letter with
 combining marks may count several characters. The invalid UTF-8 sequences of the message and the channel are replaced
 by `?` and their NUL characters removed; a context which cannot be encoded in JSON is stored with its invalid UTF-8 sequences replaced by `U+FFFD` (`�`)
