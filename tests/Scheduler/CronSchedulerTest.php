@@ -18,6 +18,10 @@ use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
 use CleverAge\UiProcessBundle\Message\CronProcessMessage;
 use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
 use CleverAge\UiProcessBundle\Scheduler\CronScheduler;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Persisters\Entity\EntityPersister;
+use Doctrine\ORM\UnitOfWork;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
@@ -37,6 +41,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(CronScheduler::class)]
 #[UsesClass(CronProcessMessage::class)]
 #[UsesClass(ProcessSchedule::class)]
+#[UsesClass(ProcessScheduleRepository::class)]
 class CronSchedulerTest extends TestCase
 {
     public function testEmptySchedule(): void
@@ -119,8 +124,9 @@ class CronSchedulerTest extends TestCase
 
     public function testExceptionsAreLogged(): void
     {
-        $repository = $this->createStub(ProcessScheduleRepository::class);
-        $repository->method('findEnabled')->willThrowException(new \RuntimeException('Database is not available'));
+        $persister = $this->createStub(EntityPersister::class);
+        $persister->method('loadAll')->willThrowException(new \RuntimeException('Database is not available'));
+        $repository = $this->createRepositoryOf($persister);
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('critical')->with('Database is not available');
@@ -186,10 +192,28 @@ class CronSchedulerTest extends TestCase
      */
     private function createRepository(array $schedules): ProcessScheduleRepository
     {
-        $repository = $this->createStub(ProcessScheduleRepository::class);
-        $repository->method('findEnabled')->willReturn($schedules);
+        $persister = $this->createStub(EntityPersister::class);
+        $persister->method('loadAll')->willReturnCallback(static function (array $criteria) use ($schedules): array {
+            self::assertSame(['enabled' => true], $criteria);
 
-        return $repository;
+            return $schedules;
+        });
+
+        return $this->createRepositoryOf($persister);
+    }
+
+    /**
+     * A real repository (the class is final), reading the schedules with the given persister.
+     */
+    private function createRepositoryOf(EntityPersister $persister): ProcessScheduleRepository
+    {
+        $unitOfWork = $this->createStub(UnitOfWork::class);
+        $unitOfWork->method('getEntityPersister')->willReturn($persister);
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $entityManager->method('getClassMetadata')->willReturn(new ClassMetadata(ProcessSchedule::class));
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+
+        return new ProcessScheduleRepository($entityManager);
     }
 
     private function createValidator(): ValidatorInterface

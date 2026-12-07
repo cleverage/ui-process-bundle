@@ -15,14 +15,13 @@ namespace CleverAge\UiProcessBundle\Manager;
 
 use CleverAge\ProcessBundle\Configuration\ProcessConfiguration;
 use CleverAge\ProcessBundle\Registry\ProcessConfigurationRegistryInterface;
-use CleverAge\ProcessBundle\Validator\ConstraintLoader;
 use CleverAge\UiProcessBundle\Form\LaunchFormOptionsResolver;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use Symfony\Component\OptionsResolver\Exception\ExceptionInterface as OptionsResolverException;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
+use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
-use Symfony\Component\Validator\Constraint;
 
 /**
  * @phpstan-import-type LaunchFormOptions from LaunchFormOptionsResolver
@@ -31,10 +30,7 @@ use Symfony\Component\Validator\Constraint;
  *      'source': ?string,
  *      'target': ?string,
  *      'ui_launch_mode': ?string,
- *      'entrypoint_type': string,
- *      'constraints': Constraint[],
  *      'run': ?bool,
- *      'default': array{'input': mixed, 'context': array<array{'key': int|string, 'value': int|string}>},
  *      'form': mixed
  *  }
  * @phpstan-type NotificationOptions array{
@@ -50,6 +46,15 @@ use Symfony\Component\Validator\Constraint;
  */
 final readonly class ProcessConfigurationsManager
 {
+    /**
+     * The UI options removed in 4.0 (deprecated since 3.5), with their replacement.
+     */
+    private const array REMOVED_UI_OPTIONS = [
+        'entrypoint_type' => '"form.input.type"',
+        'default' => '"form.input.default" and "form.context.<key>.default"',
+        'constraints' => '"form.constraints"',
+    ];
+
     public function __construct(
         private ProcessConfigurationRegistryInterface $registry,
         private LaunchFormOptionsResolver $launchFormOptionsResolver = new LaunchFormOptionsResolver(),
@@ -83,14 +88,13 @@ final readonly class ProcessConfigurationsManager
         $configuration = $this->registry->getProcessConfiguration($processCode);
 
         /** @var UiOptions $options */
-        $options = $this->resolveOption($configuration->getOptions(), 'ui');
+        $options = $this->resolveOption($configuration->getOptions(), 'ui', $processCode);
 
         return $options;
     }
 
     /**
-     * The launch form of the process: the "form" UI option, the deprecated "entrypoint_type", "default" and
-     * "constraints" UI options folded into it (their deprecations are triggered), and the initial data of the form.
+     * The launch form of the process: the "form" UI option, and the initial data of the form.
      *
      * @internal
      *
@@ -102,10 +106,8 @@ final readonly class ProcessConfigurationsManager
         if (null === $uiOptions) {
             return null;
         }
-        /** @var array<int|string, mixed> $ui */
-        $ui = $this->registry->getProcessConfiguration($processCode)->getOptions()['ui'] ?? [];
 
-        return $this->launchFormOptionsResolver->resolve($ui, $uiOptions, $processCode);
+        return $this->launchFormOptionsResolver->resolve($uiOptions['form'], $processCode);
     }
 
     /**
@@ -122,7 +124,7 @@ final readonly class ProcessConfigurationsManager
         $configuration = $this->registry->getProcessConfiguration($processCode);
 
         /** @var NotificationOptions $options */
-        $options = $this->resolveOption($configuration->getOptions(), 'notification');
+        $options = $this->resolveOption($configuration->getOptions(), 'notification', $processCode);
 
         return $options;
     }
@@ -141,7 +143,7 @@ final readonly class ProcessConfigurationsManager
         $configuration = $this->registry->getProcessConfiguration($processCode);
 
         /** @var LogsOptions $options */
-        $options = $this->resolveOption($configuration->getOptions(), 'logs');
+        $options = $this->resolveOption($configuration->getOptions(), 'logs', $processCode);
 
         return $options;
     }
@@ -164,7 +166,7 @@ final readonly class ProcessConfigurationsManager
 
         $names = ['ui', 'notification', 'logs'];
         $options = array_intersect_key($this->registry->getProcessConfiguration($processCode)->getOptions(), array_flip($names));
-        $this->createResolver($names)->resolve($options);
+        $this->createResolver($names, $processCode)->resolve($options);
     }
 
     /**
@@ -175,10 +177,10 @@ final readonly class ProcessConfigurationsManager
      *
      * @return array<string, mixed>
      */
-    private function resolveOption(array $options, string $name): array
+    private function resolveOption(array $options, string $name, string $processCode): array
     {
         /** @var array<string, array<string, mixed>> $resolved */
-        $resolved = $this->createResolver([$name])->resolve(array_intersect_key($options, [$name => true]));
+        $resolved = $this->createResolver([$name], $processCode)->resolve(array_intersect_key($options, [$name => true]));
 
         return $resolved[$name];
     }
@@ -186,7 +188,7 @@ final readonly class ProcessConfigurationsManager
     /**
      * @param list<'ui'|'notification'|'logs'> $names
      */
-    private function createResolver(array $names): OptionsResolver
+    private function createResolver(array $names, string $processCode): OptionsResolver
     {
         $resolver = new OptionsResolver();
         if (\in_array('notification', $names, true)) {
@@ -196,7 +198,7 @@ final readonly class ProcessConfigurationsManager
             $this->configureLogs($resolver);
         }
         if (\in_array('ui', $names, true)) {
-            $this->configureUi($resolver);
+            $this->configureUi($resolver, $processCode);
         }
 
         return $resolver;
@@ -262,47 +264,32 @@ final readonly class ProcessConfigurationsManager
         });
     }
 
-    private function configureUi(OptionsResolver $resolver): void
+    private function configureUi(OptionsResolver $resolver, string $processCode): void
     {
         $resolver->setDefault('ui', []);
         $resolver->setAllowedTypes('ui', 'array');
-        $resolver->setNormalizer('ui', static function (Options $options, array $ui): array {
+        $resolver->setNormalizer('ui', static function (Options $options, array $ui) use ($processCode): array {
+            // A dedicated message rather than the generic one of the OptionsResolver, listing the defined options
+            foreach (self::REMOVED_UI_OPTIONS as $option => $replacement) {
+                if (\array_key_exists($option, $ui)) {
+                    throw new UndefinedOptionsException(\sprintf('The "%s" UI option of the process "%s" was removed in 4.0: use %s instead (see UPGRADE.md).', $option, $processCode, $replacement));
+                }
+            }
+
             $uiResolver = new OptionsResolver();
             $uiResolver->setDefaults(
                 [
                     'source' => null,
                     'target' => null,
-                    'entrypoint_type' => 'text',
                     'ui_launch_mode' => 'modal',
-                    'constraints' => [],
                     'run' => null,
-                    'default' => [],
                     // Resolved by getLaunchFormOptions()
                     'form' => [],
                 ]
             );
-            $uiResolver->setAllowedValues('entrypoint_type', ['text', 'file']);
-            // Resolved by a normalizer rather than as nested options: nested options defined with setDefault() are
-            // deprecated since symfony/options-resolver 7.3 and removed in 8.0, setOptions() does not exist before 7.3
-            $uiResolver->setAllowedTypes('default', 'array');
-            $uiResolver->setNormalizer('default', static function (Options $options, array $default): array {
-                $defaultResolver = new OptionsResolver();
-                $defaultResolver->setDefaults(['input' => null, 'context' => []]);
-                $defaultResolver->setAllowedTypes('context', 'array[]');
-                $defaultResolver->setNormalizer('context', static function (Options $options, array $context): array {
-                    $contextResolver = new OptionsResolver();
-                    $contextResolver->setRequired(['key', 'value']);
-
-                    /** @var array<array<string, mixed>> $contextRows */
-                    $contextRows = $context;
-
-                    return array_map($contextResolver->resolve(...), $contextRows);
-                });
-
-                return $defaultResolver->resolve($default);
-            });
-            $uiResolver->setNormalizer('constraints', static fn (Options $options, array $values): array => (new ConstraintLoader())->buildConstraints($values));
             $uiResolver->setAllowedValues('ui_launch_mode', ['modal', null, 'form']);
+            // "form: ~" (or an empty "form:") is an empty form, as in 3.x
+            $uiResolver->setNormalizer('form', static fn (Options $options, mixed $form): mixed => $form ?? []);
 
             return $uiResolver->resolve($ui);
         });

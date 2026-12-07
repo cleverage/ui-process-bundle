@@ -29,33 +29,9 @@ class ProcessExtensionTest extends TestCase
             (new ProcessExtension())->getFunctions()
         );
 
-        // Prefixed names, and the former ones, deprecated
+        // Prefixed names only (the former ones are removed in 4.0)
         self::assertSame([
             ['cleverage_ui_process_resolve_ui_options', [ProcessExtensionRuntime::class, 'getUiOptions'], false],
-            ['resolve_ui_options', [ProcessExtensionRuntime::class, 'getUiOptions'], true],
         ], $functions);
-    }
-
-    public function testFormerNamesAreDeprecated(): void
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            foreach ((new ProcessExtension())->getFunctions() as $function) {
-                if ($function->isDeprecated()) {
-                    $function->triggerDeprecation();
-                }
-            }
-        } finally {
-            restore_error_handler();
-        }
-
-        self::assertSame([
-            'Since cleverage/ui-process-bundle 3.3: Twig Function "resolve_ui_options" is deprecated; use "cleverage_ui_process_resolve_ui_options" instead.',
-        ], $deprecations);
     }
 }

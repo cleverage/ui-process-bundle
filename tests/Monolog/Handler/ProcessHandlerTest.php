@@ -13,14 +13,19 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Monolog\Handler;
 
+use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Manager\ProcessExecutionManager;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
+use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
 use Monolog\Level;
 use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ProcessHandler::class)]
+#[UsesClass(ProcessExecutionManager::class)]
+#[UsesClass(ProcessExecution::class)]
 class ProcessHandlerTest extends TestCase
 {
     private string $directory;
@@ -40,13 +45,14 @@ class ProcessHandlerTest extends TestCase
     public function testWarningsAreCountedByDefault(): void
     {
         // Same default as the bundle configuration (logs.report_increment_level)
-        $manager = $this->createMock(ProcessExecutionManager::class);
-        $manager->expects(self::once())->method('increment')->with('Warning');
+        [$manager, $execution] = $this->createManager();
 
         $handler = new ProcessHandler($this->directory, $manager);
         $handler->setFilename('process.log');
         $handler->handle($this->createRecord(Level::Info));
         $handler->handle($this->createRecord(Level::Warning));
+
+        self::assertSame(['Warning' => 1], $execution->getReport());
 
         self::assertTrue($handler->hasFilename());
         self::assertStringContainsString('warning message', (string) file_get_contents($this->directory.'/process.log'));
@@ -54,32 +60,33 @@ class ProcessHandlerTest extends TestCase
 
     public function testReportIncrementLevel(): void
     {
-        $manager = $this->createMock(ProcessExecutionManager::class);
-        $manager->expects(self::once())->method('increment')->with('Error');
+        [$manager, $execution] = $this->createManager();
 
         $handler = new ProcessHandler($this->directory, $manager);
         $handler->setReportIncrementLevel('Error');
         $handler->setFilename('process.log');
         $handler->handle($this->createRecord(Level::Warning));
         $handler->handle($this->createRecord(Level::Error));
+
+        self::assertSame(['Error' => 1], $execution->getReport());
     }
 
     public function testNothingIsWrittenWithoutFilename(): void
     {
-        $manager = $this->createMock(ProcessExecutionManager::class);
-        $manager->expects(self::never())->method('increment');
+        [$manager, $execution] = $this->createManager();
 
         $handler = new ProcessHandler($this->directory, $manager);
         $handler->handle($this->createRecord(Level::Error));
         $handler->close();
 
         self::assertFalse($handler->hasFilename());
+        self::assertSame([], $execution->getReport());
         self::assertSame([], glob($this->directory.'/*'));
     }
 
     public function testFilename(): void
     {
-        $handler = new ProcessHandler($this->directory, $this->createStub(ProcessExecutionManager::class));
+        $handler = new ProcessHandler($this->directory, $this->createManager()[0]);
         self::assertNull($handler->getFilename());
 
         $handler->setFilename('process.log');
@@ -91,7 +98,7 @@ class ProcessHandlerTest extends TestCase
 
     public function testControlCharactersAreEscaped(): void
     {
-        $handler = new ProcessHandler($this->directory, $this->createStub(ProcessExecutionManager::class));
+        $handler = new ProcessHandler($this->directory, $this->createManager()[0]);
         $handler->setFilename('process.log');
         $handler->handle(new LogRecord(
             new \DateTimeImmutable(),
@@ -112,6 +119,20 @@ class ProcessHandlerTest extends TestCase
         self::assertStringEndsWith("\n", $line);
         self::assertSame(1, substr_count($line, "\n"));
         self::assertDoesNotMatchRegularExpression('/[\x00-\x08\x0B-\x1F\x7F]|\xC2[\x80-\x9F]/', $line);
+    }
+
+    /**
+     * A real manager (the class is final), with a current process execution receiving the report.
+     *
+     * @return array{ProcessExecutionManager, ProcessExecution}
+     */
+    private function createManager(): array
+    {
+        $execution = new ProcessExecution('demo.process', 'demo.process.log');
+        $manager = new ProcessExecutionManager($this->createStub(ProcessExecutionRepository::class));
+        $manager->setCurrentProcessExecution($execution);
+
+        return [$manager, $execution];
     }
 
     private function createRecord(Level $level): LogRecord

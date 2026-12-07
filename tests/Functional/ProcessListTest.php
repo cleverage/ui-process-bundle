@@ -24,7 +24,6 @@ use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
 use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
 use CleverAge\UiProcessBundle\Entity\User;
@@ -38,7 +37,6 @@ use CleverAge\UiProcessBundle\Monolog\Handler\DoctrineProcessHandler;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Twig\Extension\LogLevelExtension;
 use CleverAge\UiProcessBundle\Twig\Extension\MD5Extension;
@@ -48,6 +46,7 @@ use CleverAge\UiProcessBundle\Twig\Runtime\ProcessExecutionExtensionRuntime;
 use CleverAge\UiProcessBundle\Twig\Runtime\ProcessExtensionRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 
 #[CoversClass(ListAction::class)]
 #[CoversClass(ProcessDashboardController::class)]
@@ -68,7 +67,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(ProcessContextType::class)]
 #[UsesClass(LaunchType::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
@@ -77,7 +75,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(ProcessScheduleCrudController::class)]
 #[UsesClass(UserCrudController::class)]
 #[UsesClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
 #[UsesClass(Configuration::class)]
 #[UsesClass(ProcessEventSubscriber::class)]
 #[UsesClass(ProcessExecutionManager::class)]
@@ -108,44 +105,39 @@ class ProcessListTest extends FunctionalTestCase
     }
 
     /**
-     * The URLs built with the former route name (e.g. bookmarks) keep working: the route alias is deprecated.
+     * The former route name (e.g. in a bookmarked URL) is removed in 4.0: not found.
      */
-    public function testDeprecatedRouteName(): void
+    public function testFormerRouteNameIsRemoved(): void
     {
         $this->login();
 
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
+        $this->client->request('GET', '/process?routeName=process_list');
 
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $crawler = $this->client->request('GET', '/process?routeName=process_list');
-        } finally {
-            restore_error_handler();
-        }
-
-        self::assertResponseIsSuccessful();
-        self::assertStringContainsString('test.process', $crawler->filter('table')->text());
-        self::assertContains(
-            'Since cleverage/ui-process-bundle 3.3: The "process_list" route alias is deprecated, use the "cleverage_ui_process_list" route instead. It will be removed in 4.0.',
-            $deprecations
-        );
+        self::assertResponseStatusCodeSame(404);
     }
 
     /**
-     * The launch form is only resolved by the launch page: the deprecated launch form options of the listed processes
-     * (e.g. "test.form") trigger no deprecation on the list.
+     * A UI option removed in 4.0 fails with a message naming its replacement.
      */
-    public function testListDoesNotResolveTheLaunchForms(): void
+    public function testRemovedUiOption(): void
     {
+        $this->createTestClient(['cleverage_process' => ['configurations' => ['test.removed_ui_option' => [
+            'options' => ['ui' => ['ui_launch_mode' => 'form', 'entrypoint_type' => 'file']],
+            'tasks' => ['data' => ['task' => 'dummy']],
+        ]]]]);
         $this->login();
+        $this->client->catchExceptions(false);
 
-        $deprecations = $this->collectDeprecations(fn () => $this->client->request('GET', '/process?routeName=cleverage_ui_process_list'));
-
-        self::assertResponseIsSuccessful();
-        self::assertSame([], $deprecations);
+        try {
+            $this->client->request('GET', '/process?routeName=cleverage_ui_process_list');
+            self::fail('A removed UI option is expected to fail.');
+        } catch (\Throwable $e) {
+            while (!$e instanceof UndefinedOptionsException && $e->getPrevious() instanceof \Throwable) {
+                $e = $e->getPrevious();
+            }
+            self::assertInstanceOf(UndefinedOptionsException::class, $e);
+            self::assertSame('The "entrypoint_type" UI option of the process "test.removed_ui_option" was removed in 4.0: use "form.input.type" instead (see UPGRADE.md).', $e->getMessage());
+        }
     }
 
     /**

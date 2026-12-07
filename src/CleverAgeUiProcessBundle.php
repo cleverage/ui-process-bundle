@@ -15,15 +15,11 @@ namespace CleverAge\UiProcessBundle;
 
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
-/**
- * @final since 3.3
- */
-class CleverAgeUiProcessBundle extends Bundle
+final class CleverAgeUiProcessBundle extends Bundle
 {
     #[\Override]
     public function getPath(): string
@@ -36,7 +32,6 @@ class CleverAgeUiProcessBundle extends Bundle
     {
         parent::build($container);
 
-        $container->addCompilerPass(new UploadDirectoryParameterPass());
         $container->addCompilerPass(new LoginThrottlingPass());
         $container->addCompilerPass(new UploadedFileSubscriberPass());
         $container->addCompilerPass(new MonologFilterLevelPass());

@@ -15,6 +15,7 @@ namespace CleverAge\UiProcessBundle\Tests\Manager;
 
 use CleverAge\ProcessBundle\Configuration\ProcessConfiguration;
 use CleverAge\ProcessBundle\Registry\ProcessConfigurationRegistry;
+use CleverAge\UiProcessBundle\Form\LaunchFormOptionsResolver;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,13 +24,11 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\OptionsResolver\Exception\ExceptionInterface as OptionsResolverException;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
-use Symfony\Component\OptionsResolver\Exception\MissingOptionsException;
 use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
-use Symfony\Component\Validator\Constraints\Length;
-use Symfony\Component\Validator\Constraints\NotBlank;
 
 #[CoversClass(ProcessConfigurationsManager::class)]
 #[UsesClass(NotificationTrigger::class)]
+#[UsesClass(LaunchFormOptionsResolver::class)]
 class ProcessConfigurationsManagerTest extends TestCase
 {
     public function testPublicAndPrivateProcesses(): void
@@ -62,45 +61,40 @@ class ProcessConfigurationsManagerTest extends TestCase
     {
         $options = $this->createManager(['test.process' => $this->rawProcess()])->getUiOptions('test.process');
 
-        self::assertNotNull($options);
-        self::assertNull($options['source']);
-        self::assertNull($options['target']);
-        self::assertSame('text', $options['entrypoint_type']);
-        self::assertSame('modal', $options['ui_launch_mode']);
-        self::assertSame([], $options['constraints']);
-        /** @var mixed $run the PHPDoc type of the option is wrong */
-        $run = $options['run'];
-        self::assertNull($run);
-        self::assertSame(['input' => null, 'context' => []], $options['default']);
-        self::assertSame([], $options['form']);
+        self::assertEquals(['source' => null, 'target' => null, 'ui_launch_mode' => 'modal', 'run' => null, 'form' => []], $options);
+    }
+
+    /**
+     * "form: ~" (or an empty "form:") is an empty form, as in 3.x.
+     */
+    public function testNullFormIsAnEmptyForm(): void
+    {
+        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => [
+            'ui_launch_mode' => 'form',
+            'form' => null,
+        ]])]);
+
+        self::assertSame([], $manager->getUiOptions('test.process')['form'] ?? null);
+        self::assertEquals(
+            $this->createManager(['test.process' => $this->rawProcess(['ui' => ['ui_launch_mode' => 'form']])])->getLaunchFormOptions('test.process'),
+            $manager->getLaunchFormOptions('test.process')
+        );
     }
 
     /**
      * The launch form is resolved by getLaunchFormOptions() only: an invalid "form" option does not break the other
-     * pages (process list, executions), and the deprecations of the launch form are not triggered.
+     * pages (process list, executions).
      */
     public function testLaunchFormIsNotResolved(): void
     {
         $form = ['input' => ['type' => 'App\\Missing'], 'context' => ['a b' => 'text']];
         $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => [
             'source' => 'ERP',
-            'entrypoint_type' => 'text',
             'form' => $form,
         ]])]);
 
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
+        $options = $manager->getUiOptions('test.process');
 
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $options = $manager->getUiOptions('test.process');
-        } finally {
-            restore_error_handler();
-        }
-
-        self::assertSame([], $deprecations);
         self::assertNotNull($options);
         self::assertSame('ERP', $options['source']);
         self::assertSame($form, $options['form']);
@@ -108,19 +102,15 @@ class ProcessConfigurationsManagerTest extends TestCase
 
     public function testConfiguredUiOptions(): void
     {
+        $form = ['input' => ['default' => 'data.csv'], 'context' => ['foo' => ['default' => 'bar']]];
         $manager = $this->createManager([
             'test.process' => $this->rawProcess([
                 'ui' => [
                     'source' => 'source',
                     'target' => 'target',
-                    'entrypoint_type' => 'file',
                     'ui_launch_mode' => 'form',
-                    'constraints' => [['NotBlank' => null], ['Length' => ['max' => 10]]],
                     'run' => true,
-                    'default' => [
-                        'input' => 'data.csv',
-                        'context' => [['key' => 'foo', 'value' => 'bar']],
-                    ],
+                    'form' => $form,
                 ],
             ]),
         ]);
@@ -130,71 +120,66 @@ class ProcessConfigurationsManagerTest extends TestCase
         self::assertNotNull($options);
         self::assertSame('source', $options['source']);
         self::assertSame('target', $options['target']);
-        self::assertSame('file', $options['entrypoint_type']);
         self::assertSame('form', $options['ui_launch_mode']);
         /** @var mixed $run the PHPDoc type of the option is wrong */
         $run = $options['run'];
         self::assertTrue($run);
-        self::assertSame(['input' => 'data.csv', 'context' => [['key' => 'foo', 'value' => 'bar']]], $options['default']);
-        self::assertCount(2, $options['constraints']);
-        self::assertInstanceOf(NotBlank::class, $options['constraints'][0]);
-        self::assertInstanceOf(Length::class, $options['constraints'][1]);
-        self::assertSame(10, $options['constraints'][1]->max);
-    }
-
-    public function testDefaultWithoutContext(): void
-    {
-        $manager = $this->createManager([
-            'test.process' => $this->rawProcess(['ui' => ['default' => ['input' => 'data.csv']]]),
-        ]);
-
-        $options = $manager->getUiOptions('test.process');
-
-        self::assertNotNull($options);
-        self::assertSame(['input' => 'data.csv', 'context' => []], $options['default']);
+        self::assertSame($form, $options['form']);
     }
 
     /**
-     * @param array<string, mixed>                   $default
-     * @param class-string<OptionsResolverException> $exception
+     * The UI options removed in 4.0 (deprecated since 3.5) fail with a message naming their replacement, rather than
+     * the generic message of the OptionsResolver, wherever the UI options are resolved (process list, launch page,
+     * cache warmer).
+     *
+     * @param array<string, mixed> $ui
      */
-    #[DataProvider('provideInvalidDefault')]
-    public function testInvalidDefault(array $default, string $exception): void
+    #[DataProvider('provideRemovedUiOptions')]
+    public function testRemovedUiOptions(array $ui, string $message): void
     {
-        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => ['default' => $default]])]);
+        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => $ui])]);
 
-        $this->expectException($exception);
-        $manager->getUiOptions('test.process');
+        foreach ([
+            static fn () => $manager->getUiOptions('test.process'),
+            static fn () => $manager->getLaunchFormOptions('test.process'),
+            static fn () => $manager->checkOptions('test.process'),
+        ] as $call) {
+            try {
+                $call();
+                self::fail('A removed UI option is expected to fail.');
+            } catch (UndefinedOptionsException $e) {
+                self::assertSame($message, $e->getMessage());
+            }
+        }
+        // The other options are still resolved
+        self::assertSame(['database_max_days' => null, 'file_max_days' => null], $manager->getLogsOptions('test.process'));
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, class-string<OptionsResolverException>}>
+     * @return iterable<string, array{array<string, mixed>, string}>
      */
-    public static function provideInvalidDefault(): iterable
+    public static function provideRemovedUiOptions(): iterable
     {
-        yield 'unknown option' => [['inputs' => 'data.csv'], UndefinedOptionsException::class];
-        yield 'context is not an array' => [['context' => 'foo'], InvalidOptionsException::class];
-        yield 'context item is not an array' => [['context' => ['foo']], InvalidOptionsException::class];
-        yield 'context item without value' => [['context' => [['key' => 'foo']]], MissingOptionsException::class];
-        yield 'context item with an unknown option' => [
-            ['context' => [['key' => 'foo', 'value' => 'bar', 'type' => 'string']]],
-            UndefinedOptionsException::class,
+        yield 'entrypoint_type' => [
+            ['entrypoint_type' => 'file'],
+            'The "entrypoint_type" UI option of the process "test.process" was removed in 4.0: use "form.input.type" instead (see UPGRADE.md).',
+        ];
+        yield 'default' => [
+            ['ui_launch_mode' => 'form', 'default' => ['input' => 'data.csv']],
+            'The "default" UI option of the process "test.process" was removed in 4.0: use "form.input.default" and "form.context.<key>.default" instead (see UPGRADE.md).',
+        ];
+        yield 'constraints' => [
+            ['form' => ['input' => null], 'constraints' => []],
+            'The "constraints" UI option of the process "test.process" was removed in 4.0: use "form.constraints" instead (see UPGRADE.md).',
         ];
     }
 
-    public function testDefaultIsNotAnArray(): void
+    public function testUnknownUiOption(): void
     {
-        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => ['default' => 'data.csv']])]);
+        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => ['entrypoint' => 'file']])]);
 
-        $this->expectException(InvalidOptionsException::class);
-        $manager->getUiOptions('test.process');
-    }
-
-    public function testInvalidEntrypointType(): void
-    {
-        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => ['entrypoint_type' => 'csv']])]);
-
-        $this->expectException(InvalidOptionsException::class);
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage('The option "entrypoint" does not exist.');
         $manager->getUiOptions('test.process');
     }
 

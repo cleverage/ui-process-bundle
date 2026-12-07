@@ -17,9 +17,7 @@ use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
@@ -27,8 +25,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 #[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
@@ -49,18 +45,6 @@ class CleverAgeUiProcessBundleTest extends TestCase
 
         self::assertInstanceOf(CleverAgeUiProcessExtension::class, $extension);
         self::assertSame('clever_age_ui_process', $extension->getAlias());
-    }
-
-    public function testUploadDirectoryParameterPassIsRegistered(): void
-    {
-        $container = new ContainerBuilder();
-        (new CleverAgeUiProcessBundle())->build($container);
-
-        $passes = array_filter(
-            $container->getCompilerPassConfig()->getPasses(),
-            static fn (object $pass): bool => $pass instanceof UploadDirectoryParameterPass,
-        );
-        self::assertCount(1, $passes);
     }
 
     public function testLoginThrottlingPassIsRegistered(): void

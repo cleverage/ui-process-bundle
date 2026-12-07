@@ -66,27 +66,4 @@ class ProcessExecuteMessageTest extends TestCase
         self::assertSame('/uploads/file.csv', $message->input);
         self::assertFalse($message->deleteInput ?? false); // @phpstan-ignore nullCoalesce.property
     }
-
-    /**
-     * A subclass with properties of its own (the class is final since 3.3 only).
-     */
-    public function testSerializeSubclass(): void
-    {
-        $message = unserialize(serialize(new ProcessExecuteMessageSubclass('demo.process', 'input', 'extra')));
-
-        self::assertInstanceOf(ProcessExecuteMessageSubclass::class, $message);
-        self::assertSame('extra', $message->extra);
-        self::assertFalse($message->deleteInput);
-    }
-}
-
-/**
- * @internal
- */
-readonly class ProcessExecuteMessageSubclass extends ProcessExecuteMessage // @phpstan-ignore class.extendsFinalByPhpDoc
-{
-    public function __construct(string $code, mixed $input, public string $extra)
-    {
-        parent::__construct($code, $input);
-    }
 }

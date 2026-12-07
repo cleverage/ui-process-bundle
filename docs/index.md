@@ -95,9 +95,6 @@ clever_age_ui_process:
     resource: '@CleverAgeUiProcessBundle/config/routes/controllers.yaml'
 ```
 
-The former route names, deprecated since 3.3, are then not defined: if your application still uses them, also import
-`@CleverAgeUiProcessBundle/config/routes/deprecated_aliases.yaml`.
-
 See [routes](reference/03-users_and_security.md#routes).
 
 ### Security

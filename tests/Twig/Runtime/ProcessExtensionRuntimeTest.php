@@ -27,7 +27,7 @@ class ProcessExtensionRuntimeTest extends TestCase
 {
     public function testGetUiOptions(): void
     {
-        $configuration = new ProcessConfiguration('demo.process', [], ['ui' => ['source' => 'Pim', 'entrypoint_type' => 'file']]);
+        $configuration = new ProcessConfiguration('demo.process', [], ['ui' => ['source' => 'Pim', 'ui_launch_mode' => 'form']]);
         $registry = $this->createStub(ProcessConfigurationRegistryInterface::class);
         $registry->method('hasProcessConfiguration')
             ->willReturnCallback(static fn (string $code): bool => 'demo.process' === $code);
@@ -37,15 +37,10 @@ class ProcessExtensionRuntimeTest extends TestCase
 
         $options = $runtime->getUiOptions('demo.process');
 
-        // "default" is not compared: its nested resolution depends on the symfony/options-resolver version
-        self::assertArrayHasKey('default', $options);
-        unset($options['default']);
         self::assertEquals([
             'source' => 'Pim',
             'target' => null,
-            'entrypoint_type' => 'file',
-            'ui_launch_mode' => 'modal',
-            'constraints' => [],
+            'ui_launch_mode' => 'form',
             'run' => null,
             'form' => [],
         ], $options);

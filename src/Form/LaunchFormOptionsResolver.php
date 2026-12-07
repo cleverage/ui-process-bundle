@@ -15,7 +15,6 @@ namespace CleverAge\UiProcessBundle\Form;
 
 use CleverAge\ProcessBundle\Validator\ConstraintLoader;
 use CleverAge\UiProcessBundle\Controller\Admin\Process\LaunchAction;
-use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use Symfony\Component\Form\ButtonTypeInterface;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
@@ -29,13 +28,10 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraint;
 
 /**
- * Resolves the "form" UI option of a process (the launch form), the deprecated "entrypoint_type", "default" and
- * "constraints" UI options folded into it. Only used by the launch page: the other pages (process list, executions)
- * do not depend on the launch form.
+ * Resolves the "form" UI option of a process (the launch form). Only used by the launch page: the other pages (process
+ * list, executions) do not depend on the launch form.
  *
  * @internal
- *
- * @phpstan-import-type UiOptions from ProcessConfigurationsManager
  *
  * @phpstan-type LaunchFormField array{
  *      'type': class-string<FormTypeInterface<mixed>>,
@@ -65,36 +61,28 @@ final class LaunchFormOptionsResolver
     private const array UNSUPPORTED_FIELD_OPTIONS = ['data', 'mapped', 'property_path', 'inherit_data'];
 
     /**
-     * The deprecated UI options, with their replacement.
-     */
-    private const array DEPRECATED_OPTIONS = [
-        'entrypoint_type' => '"form.input.type"',
-        'constraints' => '"form.constraints"',
-        'default' => '"form.input.default" and "form.context.<key>.default"',
-    ];
-
-    /**
-     * @param array<int|string, mixed> $ui        the raw UI options of the process, to know whether an option is given
-     * @param UiOptions                $uiOptions the UI options of the process, as resolved by getUiOptions()
+     * @param mixed $form the raw "form" UI option of the process
      *
      * @return LaunchFormOptions
      */
-    public function resolve(array $ui, array $uiOptions, string $processCode): array
+    public function resolve(mixed $form, string $processCode): array
     {
-        foreach (self::DEPRECATED_OPTIONS as $option => $replacement) {
-            if (\array_key_exists($option, $ui)) {
-                trigger_deprecation('cleverage/ui-process-bundle', '3.5', 'The "%s" UI option of the process "%s" is deprecated, use %s instead.', $option, $processCode, $replacement);
-            }
+        if (!\is_array($form)) {
+            throw new InvalidOptionsException(\sprintf('The "form" UI option of the process "%s" must be an array, "%s" given.', $processCode, get_debug_type($form)));
         }
+        $resolved = $this->resolveForm($form, $processCode);
+        // The input field is a text field by default
+        $input = $resolved['input'] ?? ['type' => TextType::class, 'options' => [], 'default' => null];
+        $context = array_map(static fn (array $field): mixed => $field['default'], $resolved['context']);
 
-        $rawForm = $ui['form'] ?? [];
-        if (!\is_array($rawForm)) {
-            throw new InvalidOptionsException(\sprintf('The "form" UI option of the process "%s" must be an array, "%s" given.', $processCode, get_debug_type($rawForm)));
-        }
-        $form = $this->foldDeprecatedOptions($ui, $rawForm, $this->resolveForm($rawForm, $processCode), $uiOptions, $processCode);
-        $form['data'] = $this->buildData($form, $uiOptions);
-
-        return $form;
+        return [
+            'input' => $input,
+            'context' => $resolved['context'],
+            'allow_extra_context' => $resolved['allow_extra_context'],
+            'constraints' => $resolved['constraints'],
+            // The initial data of the launch form: the default values of the input and of the context keys
+            'data' => ['input' => $input['default'], 'context' => $context],
+        ];
     }
 
     /**
@@ -233,102 +221,5 @@ final class LaunchFormOptionsResolver
         }
 
         return $class;
-    }
-
-    /**
-     * Checks the conflicts between the deprecated UI options and the "form" option, and folds the deprecated options
-     * into the effective launch form.
-     *
-     * @param array<int|string, mixed> $ui        the raw UI options, to know whether an option is given
-     * @param array<int|string, mixed> $rawForm   the raw "form" option
-     * @param ResolvedForm             $form      the resolved "form" option
-     * @param UiOptions                $uiOptions the resolved UI options (the deprecated options)
-     *
-     * @return array{
-     *      'input': LaunchFormField,
-     *      'context': array<string, LaunchFormField>,
-     *      'allow_extra_context': bool,
-     *      'constraints': Constraint[]
-     *  }
-     */
-    private function foldDeprecatedOptions(array $ui, array $rawForm, array $form, array $uiOptions, string $processCode): array
-    {
-        /** @var array<string, mixed>|null $rawInput */
-        $rawInput = $rawForm['input'] ?? null;
-        /** @var array<string, array<string, mixed>|null> $rawContext */
-        $rawContext = $rawForm['context'] ?? [];
-        /** @var array<string, mixed> $rawDefault */
-        $rawDefault = $ui['default'] ?? [];
-
-        if (\array_key_exists('entrypoint_type', $ui) && null !== $rawInput) {
-            throw new InvalidOptionsException(\sprintf('The "entrypoint_type" and "form.input" UI options of the process "%s" cannot be used together, use "form.input" only.', $processCode));
-        }
-        if (\array_key_exists('constraints', $ui) && \array_key_exists('constraints', $rawForm)) {
-            throw new InvalidOptionsException(\sprintf('The "constraints" and "form.constraints" UI options of the process "%s" cannot be used together, use "form.constraints" only.', $processCode));
-        }
-        $hasDefaultInput = \array_key_exists('input', $rawDefault);
-        if ($hasDefaultInput && \array_key_exists('default', $rawInput ?? [])) {
-            throw new InvalidOptionsException(\sprintf('The default value of the input of the process "%s" is set both in "default.input" and in "form.input.default", use "form.input.default" only.', $processCode));
-        }
-        // The last row of a key wins
-        $defaultContext = array_column($uiOptions['default']['context'], 'value', 'key');
-        foreach (array_keys($defaultContext) as $key) {
-            $key = (string) $key;
-            if (LaunchAction::EXECUTION_USER === $key) {
-                throw new InvalidOptionsException(\sprintf('The context key "%s" of "default.context" of the process "%s" is reserved: it is set to the email of the connected user.', $key, $processCode));
-            }
-            if (\array_key_exists($key, $form['context'])) {
-                if (\array_key_exists('default', $rawContext[$key] ?? [])) {
-                    throw new InvalidOptionsException(\sprintf('The default value of the context key "%1$s" of the process "%2$s" is set both in "default.context" and in "form.context.%1$s.default", use "form.context.%1$s.default" only.', $key, $processCode));
-                }
-            } elseif (false === $form['allow_extra_context']) {
-                throw new InvalidOptionsException(\sprintf('The context key "%s" of "default.context" of the process "%s" is not declared in "form.context", and "form.allow_extra_context" is false.', $key, $processCode));
-            }
-        }
-
-        $input = $form['input'];
-        if (null === $input) {
-            $isFile = 'file' === $uiOptions['entrypoint_type'];
-            $input = ['type' => $isFile ? FileType::class : TextType::class, 'options' => [], 'default' => $isFile ? null : $uiOptions['default']['input']];
-        } elseif ($hasDefaultInput && !\array_key_exists('default', $rawInput ?? []) && !is_a($input['type'], FileType::class, true)) {
-            $input['default'] = $uiOptions['default']['input'];
-        }
-
-        $context = $form['context'];
-        foreach ($context as $key => $field) {
-            if (\array_key_exists($key, $defaultContext)) {
-                $context[$key]['default'] = $defaultContext[$key];
-            }
-        }
-
-        return [
-            'input' => $input,
-            'context' => $context,
-            'allow_extra_context' => $form['allow_extra_context'],
-            'constraints' => \array_key_exists('constraints', $rawForm) ? $form['constraints'] : $uiOptions['constraints'],
-        ];
-    }
-
-    /**
-     * The initial data of the launch form: the default value of the input, and the default values of the context, the
-     * declared keys first (in their order of declaration), then the free keys of the deprecated "default.context"
-     * option.
-     *
-     * @param array{'input': LaunchFormField, 'context': array<string, LaunchFormField>} $form
-     * @param UiOptions                                                                  $uiOptions
-     *
-     * @return LaunchFormData
-     */
-    private function buildData(array $form, array $uiOptions): array
-    {
-        $context = array_map(static fn (array $field): mixed => $field['default'], $form['context']);
-        foreach ($uiOptions['default']['context'] as $row) {
-            $key = (string) $row['key'];
-            if (!\array_key_exists($key, $form['context'])) {
-                $context[$key] = $row['value'];
-            }
-        }
-
-        return ['input' => $form['input']['default'], 'context' => $context];
     }
 }

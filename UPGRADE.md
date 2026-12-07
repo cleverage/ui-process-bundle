@@ -17,6 +17,131 @@ Doctrine ORM 2 is no longer supported: upgrade to Doctrine ORM 3.5 or later. The
 `doctrine/persistence` 3 is no longer supported either: version 4.1 or later is required (the previous versions call
 `spl_object_hash()`, deprecated by PHP 8.6).
 
+### Removal of the code deprecated in 3.x
+
+The deprecations of 3.x are removed: fix the `Since cleverage/ui-process-bundle 3.x` notices of your logs before
+upgrading.
+
+#### Route names
+
+The former route names, deprecated aliases since 3.3, are removed: generating a URL with one of them fails with
+`Unable to generate a URL for the named route "process_list" as such route does not exist.`, and a `?routeName=<former
+name>` URL of the dashboard (e.g. a bookmark) answers `404`. Use the `cleverage_ui_process_*` names (`path()` / `url()`,
+`redirectToRoute()`, security configuration when `security.configure_firewall` is `false`...):
+
+| Removed route name        | Route name                             |
+|---------------------------|----------------------------------------|
+| `process`                 | `cleverage_ui_process` (dashboard)     |
+| `process_<crud>_<action>` | `cleverage_ui_process_<crud>_<action>` |
+| `process_login`           | `cleverage_ui_process_login`           |
+| `process_logout`          | `cleverage_ui_process_logout`          |
+| `process_list`            | `cleverage_ui_process_list`            |
+| `process_launch`          | `cleverage_ui_process_launch`          |
+| `http_process_execute`    | `cleverage_ui_process_http_execute`    |
+
+`config/routes/deprecated_aliases.yaml` is removed: if your application imports it explicitly, remove the import,
+otherwise the routing fails to load (the routes imported with `@CleverAgeUiProcessBundle/config/routes/*.yaml` need no
+change):
+
+```yaml
+# config/routes/clever_age_ui_process.yaml
+# Remove
+clever_age_ui_process_deprecated_aliases:
+    resource: '@CleverAgeUiProcessBundle/config/routes/deprecated_aliases.yaml'
+```
+
+#### Upload directory parameter
+
+The `upload_directory` container parameter, deprecated since 3.3, is removed: the bundle neither defines nor reads it.
+If your application still sets it, the files uploaded from the launch form or the HTTP API are stored in the default
+directory, `%kernel.project_dir%/var/storage/uploads`, instead, and the files already stored in the former directory
+are no longer removed by `cleverage:ui-process:purge-uploaded-files`: set `cleverage_ui_process.upload_directory`.
+
+```yaml
+# config/services.yaml
+parameters:
+    # Before (ignored in 4.0)
+    upload_directory: '%kernel.project_dir%/var/imports'
+    # After
+    cleverage_ui_process.upload_directory: '%kernel.project_dir%/var/imports'
+```
+
+#### Twig functions and filter
+
+The former names of the Twig functions and filter, deprecated since 3.3, are removed: a template still using one of
+them fails to compile (e.g. `Unknown "log_label" function.`). Update your templates (e.g. overridden templates of the
+bundle):
+
+| Removed name                     | Name                                                  |
+|----------------------------------|-------------------------------------------------------|
+| `log_label()`                    | `cleverage_ui_process_log_label()`                    |
+| `log_translation()`              | `cleverage_ui_process_log_translation()`              |
+| `log_css_class()`                | `cleverage_ui_process_log_css_class()`                |
+| `get_last_execution_date()`      | `cleverage_ui_process_get_last_execution_date()`      |
+| `get_process_source()`           | `cleverage_ui_process_get_process_source()`           |
+| `get_process_target()`           | `cleverage_ui_process_get_process_target()`           |
+| `resolve_ui_options()`           | `cleverage_ui_process_resolve_ui_options()`           |
+| `md5` (filter)                   | `cleverage_ui_process_md5` (filter)                   |
+
+#### `LogRecord::contextIsEmpty()`
+
+`LogRecord::contextIsEmpty()`, deprecated since 3.1, is removed: use `hasContextInfo()`, which returns the same value
+(`true` when the context is **not** empty).
+
+#### UI options of the launch form
+
+The `entrypoint_type`, `default` and `constraints` UI options, deprecated since 3.5, are removed (see the
+[v3.5 section](#deprecated-ui-options-of-the-launch-form) for an example of migration):
+
+| Removed option    | Replacement                                                                       |
+|-------------------|-----------------------------------------------------------------------------------|
+| `entrypoint_type` | `form.input.type` (`file`: `Symfony\Component\Form\Extension\Core\Type\FileType`) |
+| `default.input`   | `form.input.default`                                                              |
+| `default.context` | `form.context.<key>.default`                                                      |
+| `constraints`     | `form.constraints` (same syntax)                                                  |
+
+A process still using one of them fails with a dedicated `UndefinedOptionsException` naming its replacement, on
+`cache:clear` / `cache:warmup` (optional cache warmer), on the process list, on the launch page and on the pages of the
+process executions showing one of its executions (source and target columns):
+`The "entrypoint_type" UI option of the process "app.import" was removed in 4.0: use "form.input.type" instead (see
+UPGRADE.md).` Find them with:
+
+```shell
+grep -rnE '^\s*(entrypoint_type|default|constraints):' config/
+```
+
+and check the occurrences directly under `options.ui` only (`default` and `constraints` are also keys of
+`form.input`, `form.context.<key>` and `form`).
+
+A key of `default.context` that is not declared in `form.context` pre-filled a free context pair: declare it in
+`form.context` with its `default` (it becomes a field of the launch form, `launch[context][<key>]`), or let the user add
+it as a free pair.
+
+The UI options returned by `ProcessConfigurationsManager::getUiOptions()` and by the
+`cleverage_ui_process_resolve_ui_options()` Twig function no longer have the `entrypoint_type`, `default` and
+`constraints` keys: `source`, `target`, `ui_launch_mode`, `run` and `form` (not resolved) only.
+
+#### Process executions controller
+
+The `$translator` argument of `ProcessExecutionCrudController::__construct()`, deprecated since 3.3, is removed: its
+arguments are `$processExecutionRepository`, `$logDirectory` and `$staleAfter`. Only an application that redefines this
+controller service is concerned: remove the `$translator` argument (`$staleAfter` is now the third positional one).
+
+#### Final classes
+
+`CleverAgeUiProcessBundle`, `ProcessExecutionManager`, `ProcessScheduleRepository`, `ProcessExecuteMessage` and
+`ProcessExecutionNotification` are `final` (`@final since 3.3`): a class extending one of them fails with
+`Class ... cannot extend final class ...`, and PHPUnit can no longer create a mock or a stub of them. Use the real
+classes in your tests (e.g. a `ProcessScheduleRepository` on a test database, or a `ProcessExecutionManager` built with
+its repository).
+
+A `ProcessExecuteMessage` subclass of your application can no longer be declared: drain the queued messages of such a
+subclass (`messenger:consume execute_process`, and the failure transport) before upgrading, they could not be
+unserialized anymore. The messages of `ProcessExecuteMessage` itself queued by 3.x are still handled.
+
+`ProcessExecutionRepository` is no longer marked `@final`: it was by mistake in 3.3 (its service is lazy, which needs a
+class that is not final on PHP 8.3), it can be extended.
+
 ## v3.5
 
 ### Deprecated UI options of the launch form

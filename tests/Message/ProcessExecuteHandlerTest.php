@@ -20,6 +20,7 @@ use CleverAge\UiProcessBundle\Manager\UploadedFileManager;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteHandler;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
+use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -30,6 +31,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 
 #[CoversClass(ProcessExecuteHandler::class)]
 #[UsesClass(ProcessExecuteMessage::class)]
+#[UsesClass(ProcessExecutionManager::class)]
 #[UsesClass(ProcessHandler::class)]
 #[UsesClass(UploadedFileManager::class)]
 #[UsesClass(UploadedFileSubscriber::class)]
@@ -37,7 +39,7 @@ class ProcessExecuteHandlerTest extends TestCase
 {
     public function testExecuteTheProcessWithANewLogFile(): void
     {
-        $processHandler = new ProcessHandler(sys_get_temp_dir(), $this->createStub(ProcessExecutionManager::class));
+        $processHandler = new ProcessHandler(sys_get_temp_dir(), new ProcessExecutionManager($this->createStub(ProcessExecutionRepository::class)));
         // Log file of a previous execution, in the same worker
         $processHandler->setFilename('previous.log');
 
@@ -80,7 +82,7 @@ class ProcessExecuteHandlerTest extends TestCase
         }
         $handler = new ProcessExecuteHandler(
             $manager,
-            new ProcessHandler(sys_get_temp_dir(), $this->createStub(ProcessExecutionManager::class)),
+            new ProcessHandler(sys_get_temp_dir(), new ProcessExecutionManager($this->createStub(ProcessExecutionRepository::class))),
             $uploadedFileManager,
             $subscriber,
         );
@@ -131,7 +133,7 @@ class ProcessExecuteHandlerTest extends TestCase
         self::assertInstanceOf(ProcessExecuteMessage::class, $message);
         $handler = new ProcessExecuteHandler(
             $this->createStub(ProcessManagerInterface::class),
-            new ProcessHandler(sys_get_temp_dir(), $this->createStub(ProcessExecutionManager::class)),
+            new ProcessHandler(sys_get_temp_dir(), new ProcessExecutionManager($this->createStub(ProcessExecutionRepository::class))),
             new UploadedFileManager($directory),
         );
 
@@ -152,7 +154,7 @@ class ProcessExecuteHandlerTest extends TestCase
         $manager->method('execute')->willThrowException(new \RuntimeException('Process failed'));
         $handler = new ProcessExecuteHandler(
             $manager,
-            new ProcessHandler(sys_get_temp_dir(), $this->createStub(ProcessExecutionManager::class)),
+            new ProcessHandler(sys_get_temp_dir(), new ProcessExecutionManager($this->createStub(ProcessExecutionRepository::class))),
             new UploadedFileManager($directory),
         );
 

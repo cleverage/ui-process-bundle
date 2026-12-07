@@ -13,17 +13,32 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Message;
 
+use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
+use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
+use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessScheduleType;
 use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
+use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
+use CleverAge\UiProcessBundle\Form\LaunchFormOptionsResolver;
+use CleverAge\UiProcessBundle\Form\Type\LaunchType;
+use CleverAge\UiProcessBundle\Form\Type\ProcessContextType;
+use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use CleverAge\UiProcessBundle\Message\CronProcessMessage;
 use CleverAge\UiProcessBundle\Message\CronProcessMessageHandler;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
 use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
+use CleverAge\UiProcessBundle\Tests\App\DatabaseSchema;
+use CleverAge\UiProcessBundle\Tests\App\TestKernel;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -31,7 +46,20 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[UsesClass(CronProcessMessage::class)]
 #[UsesClass(ProcessExecuteMessage::class)]
 #[UsesClass(ProcessSchedule::class)]
-class CronProcessMessageHandlerTest extends TestCase
+#[UsesClass(CleverAgeUiProcessBundle::class)]
+#[UsesClass(ProcessConfigurationsManager::class)]
+#[UsesClass(LaunchFormOptionsResolver::class)]
+#[UsesClass(ProcessContextType::class)]
+#[UsesClass(LaunchType::class)]
+#[UsesClass(LaunchFormsCacheWarmer::class)]
+#[UsesClass(LoginThrottlingPass::class)]
+#[UsesClass(UploadedFileSubscriberPass::class)]
+#[UsesClass(MonologFilterLevelPass::class)]
+#[UsesClass(CleverAgeUiProcessExtension::class)]
+#[UsesClass(Configuration::class)]
+#[UsesClass(ProcessEventSubscriber::class)]
+#[UsesClass(ProcessScheduleRepository::class)]
+class CronProcessMessageHandlerTest extends KernelTestCase
 {
     /**
      * @return iterable<string, array{list<array{key: string, value: string}>, array<string, string>, ?string}>
@@ -85,12 +113,10 @@ class CronProcessMessageHandlerTest extends TestCase
 
     public function testCurrentScheduleIsUsed(): void
     {
-        $loaded = $this->createSchedule(42, 'old.csv');
-        $current = $this->createSchedule(42, 'new.csv');
+        $current = $this->createSchedule(null, 'new.csv');
         $current->setContext([['key' => 'foo', 'value' => 'bar']]);
-
-        $repository = $this->createMock(ProcessScheduleRepository::class);
-        $repository->expects(self::once())->method('findFresh')->with(42)->willReturn($current);
+        $repository = $this->createRepository($current);
+        $loaded = $this->createSchedule($current->getId(), 'old.csv');
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method(self::anything());
 
@@ -113,15 +139,15 @@ class CronProcessMessageHandlerTest extends TestCase
 
     public function testDisabledScheduleIsNotRun(): void
     {
-        $loaded = $this->createSchedule(42);
-        $current = $this->createSchedule(42)->setEnabled(false);
+        $current = $this->createSchedule(null)->setEnabled(false);
+        $repository = $this->createRepository($current);
+        $id = $current->getId();
+        $loaded = $this->createSchedule($id);
 
-        $repository = $this->createStub(ProcessScheduleRepository::class);
-        $repository->method('findFresh')->willReturn($current);
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
             ->method('info')
-            ->with('Process schedule is disabled, the process is not run.', ['process_schedule' => 42, 'process' => 'test.process']);
+            ->with('Process schedule is disabled, the process is not run.', ['process_schedule' => $id, 'process' => 'test.process']);
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects(self::never())->method('dispatch');
 
@@ -130,10 +156,9 @@ class CronProcessMessageHandlerTest extends TestCase
 
     public function testDeletedScheduleIsNotRun(): void
     {
+        $repository = $this->createRepository();
         $loaded = $this->createSchedule(42);
 
-        $repository = $this->createStub(ProcessScheduleRepository::class);
-        $repository->method('findFresh')->willReturn(null);
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
             ->method('info')
@@ -144,14 +169,43 @@ class CronProcessMessageHandlerTest extends TestCase
         (new CronProcessMessageHandler($bus, $repository, $logger))(new CronProcessMessage($loaded));
     }
 
-    private function createSchedule(int $id, ?string $input = null): ProcessSchedule
+    protected static function getKernelClass(): string
+    {
+        return TestKernel::class;
+    }
+
+    /**
+     * A real repository (the class is final) on an empty database of the test application, storing the given
+     * schedules. The entity manager is cleared: the handler reads them again.
+     */
+    private function createRepository(ProcessSchedule ...$schedules): ProcessScheduleRepository
+    {
+        self::bootKernel(['debug' => false]);
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = static::getContainer()->get('doctrine.orm.entity_manager');
+        DatabaseSchema::recreate($entityManager);
+        foreach ($schedules as $schedule) {
+            $entityManager->persist($schedule);
+        }
+        $entityManager->flush();
+        $entityManager->clear();
+
+        return new ProcessScheduleRepository($entityManager);
+    }
+
+    /**
+     * @param int|null $id the id of a schedule loaded by the scheduler worker, null for a new schedule
+     */
+    private function createSchedule(?int $id, ?string $input = null): ProcessSchedule
     {
         $schedule = (new ProcessSchedule())
             ->setProcess('test.process')
             ->setType(ProcessScheduleType::CRON)
             ->setExpression('* * * * *')
             ->setInput($input);
-        (new \ReflectionProperty(ProcessSchedule::class, 'id'))->setValue($schedule, $id);
+        if (null !== $id) {
+            (new \ReflectionProperty(ProcessSchedule::class, 'id'))->setValue($schedule, $id);
+        }
 
         return $schedule;
     }
