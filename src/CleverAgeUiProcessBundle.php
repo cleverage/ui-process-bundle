@@ -16,6 +16,7 @@ namespace CleverAge\UiProcessBundle;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
@@ -48,6 +49,7 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
         parent::build($container);
 
         $container->addCompilerPass(new LoginThrottlingPass());
+        $container->addCompilerPass(new CsrfProtectionPass());
         $container->addCompilerPass(new UploadedFileSubscriberPass());
         $container->addCompilerPass(new MonologFilterLevelPass());
     }
@@ -446,6 +448,7 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
             'form_login' => [
                 'login_path' => 'cleverage_ui_process_login',
                 'check_path' => 'cleverage_ui_process_login',
+                'enable_csrf' => true,
             ],
             // Not prepended: a prepended firewall would be the first definition of the "firewalls" node, the other
             // firewalls of the application (e.g. "dev") could no longer be declared. Merged after the application
@@ -456,6 +459,7 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
                 'path' => 'cleverage_ui_process_logout',
                 'target' => 'cleverage_ui_process_login',
                 'clear_site_data' => '*',
+                'enable_csrf' => true,
             ],
         ];
         if ($this->isLoginThrottlingDisabled($container)) {
