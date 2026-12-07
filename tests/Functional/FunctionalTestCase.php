@@ -116,6 +116,30 @@ abstract class FunctionalTestCase extends WebTestCase
     }
 
     /**
+     * Submits the "generateToken" action of the edit page of the user (POST form with a CSRF token), returns the new
+     * API token displayed in the flash message.
+     */
+    protected function generateTokenInTheUi(User $user): string
+    {
+        $crawler = $this->client->request('GET', '/process/user/'.$user->getId().'/edit');
+        $action = $crawler->filter('form[action*="generate-token"][method="POST"]');
+        self::assertCount(1, $action);
+        // Submitted after a confirmation
+        $confirmation = $crawler->filter('form[action*="generate-token"][data-action-confirmation="true"], form[action*="generate-token"] [data-action-confirmation="true"]');
+        self::assertCount(1, $confirmation);
+        self::assertSame('The current API token of this user will no longer work.', $confirmation->attr('data-action-confirmation-message'));
+        $this->client->request('POST', (string) $action->attr('action'));
+        self::assertResponseRedirects();
+        $location = (string) $this->client->getResponse()->headers->get('Location');
+        self::assertStringContainsString('/process/user/'.$user->getId().'/edit', $location);
+        // The CSRF token is not kept in the URL of the edit page (history, links of the page)
+        self::assertStringNotContainsString('csrfToken', $location);
+        $crawler = $this->client->followRedirect();
+
+        return $this->getGeneratedToken($crawler->filter('.alert-success')->text());
+    }
+
+    /**
      * Token displayed in the flash message of the "generateToken" action.
      */
     protected function getGeneratedToken(string $flashMessage): string
