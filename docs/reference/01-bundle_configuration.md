@@ -16,8 +16,8 @@ clever_age_ui_process:
         configure_firewall: true
     logs:
         store_in_database: true
-        database_level: Info # Debug when kernel.environment is "dev"
-        file_level: Info # Debug when kernel.environment is "dev"
+        database_level: ~ # Debug when kernel.environment is "dev", else Info
+        file_level: ~ # Debug when kernel.environment is "dev", else Info
         report_increment_level: Warning
         database_max_days: ~
         file_max_days: ~
@@ -51,8 +51,8 @@ See [process executions & logs](04-process_executions_and_logs.md) for the whole
 | Key                      | Type     | Default                                   | Description                                                                                                                                  |
 |--------------------------|----------|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
 | `store_in_database`      | `bool`   | `true`                                    | Enable/disable the storage of process logs in database (`log_record` table). The log file is always written.                               |
-| `database_level`         | `string` | `Debug` on `dev` environment, else `Info` | Minimum Monolog level of the log records stored in database.                                                                                 |
-| `file_level`             | `string` | `Debug` on `dev` environment, else `Info` | Minimum Monolog level of the log records written in the execution log file.                                                                  |
+| `database_level`         | `string`, `int`, `null` | `Debug` on `dev` environment, else `Info` | Minimum Monolog level of the log records stored in database. `null`: the default.                                                            |
+| `file_level`             | `string`, `int`, `null` | `Debug` on `dev` environment, else `Info` | Minimum Monolog level of the log records written in the execution log file. `null`: the default.                                             |
 | `report_increment_level` | `string` | `Warning`                                 | Minimum Monolog level from which a log record increments the execution report (one counter per level, e.g. `Warning: 3`, `Error: 1`). Only records passing `file_level` are counted. These records are also inserted in database right away, below `Error` at most every `process_execution.heartbeat_interval` seconds (see [database logs](04-process_executions_and_logs.md#database-logs)). |
 | `database_max_days`      | `int`, `null` | `null`                               | Days after which the log records are deleted from database by the [`cleverage:ui-process:purge-logs`](07-console_commands.md#cleverageui-processpurge-logs) command. `null`: kept. Can be overridden by process. |
 | `file_max_days`          | `int`, `null` | `null`                               | Days after which the log files are deleted by the [`cleverage:ui-process:purge-logs`](07-console_commands.md#cleverageui-processpurge-logs) command. `null`: kept. Can be overridden by process. |

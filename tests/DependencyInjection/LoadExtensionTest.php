@@ -14,11 +14,10 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Tests\DependencyInjection;
 
 use CleverAge\ProcessBundle\Event\ProcessEvent;
+use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
@@ -35,53 +34,46 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface as PsrContainerInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
-use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Extension\Extension;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
-use Symfony\Component\Yaml\Yaml;
 
-#[CoversClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(Configuration::class)]
+#[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(NotificationTrigger::class)]
 #[UsesClass(ProcessExecutionManager::class)]
-class CleverAgeUiProcessExtensionTest extends TestCase
+class LoadExtensionTest extends TestCase
 {
     public function testEveryServiceDefinitionFileIsLoaded(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
-        $files = glob(\dirname(__DIR__, 2).'/config/services/*.yaml');
+        $files = glob(\dirname(__DIR__, 2).'/config/services/*.php');
         self::assertIsArray($files);
         self::assertNotEmpty($files);
         foreach ($files as $file) {
-            $config = Yaml::parseFile($file, Yaml::PARSE_CUSTOM_TAGS);
-            self::assertIsArray($config);
-            if (!isset($config['services'])) {
-                continue;
+            // The services and parameters of the file alone
+            $fileContainer = new ContainerBuilder();
+            (new PhpFileLoader($fileContainer, new FileLocator(\dirname($file))))->load(basename($file));
+            $ids = [...array_keys($fileContainer->getDefinitions()), ...array_keys($fileContainer->getAliases())];
+            $ids = array_diff($ids, ['service_container', ContainerInterface::class, PsrContainerInterface::class]);
+            $parameters = array_keys($fileContainer->getParameterBag()->all());
+            self::assertNotEmpty([...$ids, ...$parameters], basename($file));
+            foreach ($ids as $id) {
+                self::assertTrue($container->has($id), \sprintf('Service "%s" of %s is not registered', $id, basename($file)));
             }
-            self::assertIsArray($config['services']);
-            foreach (array_keys($config['services']) as $id) {
-                if ('_defaults' === $id) {
-                    continue;
-                }
-                if (str_ends_with((string) $id, '\\')) {
-                    // Resource: at least one service registered under the namespace prefix
-                    $registered = array_filter(
-                        array_keys($container->getDefinitions()),
-                        static fn (string $definitionId): bool => str_starts_with($definitionId, (string) $id)
-                    );
-                    self::assertNotEmpty($registered, \sprintf('No service registered for the "%s" resource of %s', $id, basename($file)));
-                    continue;
-                }
-                self::assertTrue($container->has((string) $id), \sprintf('Service "%s" of %s is not registered', $id, basename($file)));
+            foreach ($parameters as $parameter) {
+                self::assertTrue($container->hasParameter($parameter), \sprintf('Parameter "%s" of %s is not registered', $parameter, basename($file)));
             }
         }
     }
@@ -89,7 +81,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testServicesAreDefinedExplicitly(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         // Neither autowiring nor autoconfiguration (Symfony best practices for bundles)
         foreach ($container->getDefinitions() as $id => $definition) {
@@ -109,7 +101,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testEventListeners(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         self::assertSame([
             ['event' => ProcessEvent::EVENT_PROCESS_STARTED, 'method' => 'onProcessStart'],
@@ -132,7 +124,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testEveryControllerIsRegistered(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         $files = array_merge(...array_map(
             static fn (string $pattern): array => glob($pattern) ?: [],
@@ -158,7 +150,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testTheProcessExecutionRepositoryIsLazy(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
         self::assertTrue($container->getDefinition('cleverage_ui_process.repository.process_execution')->isLazy());
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -172,9 +164,9 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testLoadWithDefaultConfiguration(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
-        // Services of every config/services/*.yaml file are loaded
+        // Services of every config/services/*.php file are loaded
         self::assertTrue($container->hasDefinition('cleverage_ui_process.manager.process_execution'));
         // Stateful services, reset between two messages of a worker
         self::assertSame([['method' => 'reset']], $container->getDefinition('cleverage_ui_process.manager.process_execution')->getTag('kernel.reset'));
@@ -254,7 +246,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testServiceCanBeAutowired(string $class, string $id): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         // Private alias named after the class of the service
         $alias = $container->getAlias($class);
@@ -282,7 +274,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage(\sprintf('Invalid configuration for path "clever_age_ui_process.logs.%s": invalid Monolog level %s, use one of: DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL, ALERT, EMERGENCY.', $option, json_encode($level)));
 
-        (new CleverAgeUiProcessExtension())->load([['logs' => [$option => $level]]], $this->createContainer('prod'));
+        ExtensionLoader::load([['logs' => [$option => $level]]], $this->createContainer('prod'));
     }
 
     /**
@@ -301,7 +293,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testValidLogLevel(string $option, int|string $level): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([['logs' => [$option => $level]]], $container);
+        ExtensionLoader::load([['logs' => [$option => $level]]], $container);
 
         // Passed as is to the handlers
         $fileHandler = $container->getDefinition('cleverage_ui_process.monolog_handler.process');
@@ -322,24 +314,27 @@ class CleverAgeUiProcessExtensionTest extends TestCase
         $placeholder = $container->getParameterBag()->get('env(UI_LOG_LEVEL)');
         self::assertIsString($placeholder);
 
-        (new CleverAgeUiProcessExtension())->load([['logs' => ['file_level' => $placeholder, 'report_increment_level' => $placeholder]]], $container);
+        ExtensionLoader::load([['logs' => ['file_level' => $placeholder, 'report_increment_level' => $placeholder]]], $container);
 
         self::assertSame($placeholder, $container->getDefinition('cleverage_ui_process.monolog_handler.process')->getArgument('$level'));
     }
 
-    public function testGetConfigurationUsesTheKernelEnvironment(): void
+    /**
+     * The default log levels depend on the kernel environment: null in the configuration tree, resolved when loading.
+     */
+    public function testNullLogLevelsUseTheDefaultOfTheEnvironment(): void
     {
-        $configuration = (new CleverAgeUiProcessExtension())->getConfiguration([], $this->createContainer('dev'));
+        $container = $this->createContainer('dev');
+        ExtensionLoader::load([['logs' => ['database_level' => null, 'file_level' => 'Notice']]], $container);
 
-        /** @var array{logs: array{file_level: string}} $config */
-        $config = (new Processor())->processConfiguration($configuration, []);
-        self::assertSame('Debug', $config['logs']['file_level']);
+        self::assertSame('Notice', $container->getDefinition('cleverage_ui_process.monolog_handler.process')->getArgument('$level'));
+        self::assertSame('Debug', $container->getDefinition('cleverage_ui_process.monolog_handler.doctrine_process')->getArgument('$level'));
     }
 
     public function testLoadWithNotificationConfiguration(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([
+        ExtensionLoader::load([
             ['notification' => ['enabled' => true, 'statuses' => ['finish'], 'channels' => ['chat/slack']]],
         ], $container);
 
@@ -352,7 +347,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testLoadWithDefaultConfigurationInDevEnvironment(): void
     {
         $container = $this->createContainer('dev');
-        (new CleverAgeUiProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         self::assertSame(
             'Debug',
@@ -367,7 +362,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     public function testLoadWithCustomConfiguration(): void
     {
         $container = $this->createContainer('prod');
-        (new CleverAgeUiProcessExtension())->load([
+        ExtensionLoader::load([
             [
                 'security' => ['roles' => ['ROLE_ADMIN', 'ROLE_OPERATOR']],
                 'logs' => [
@@ -430,7 +425,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
             $container->registerExtension($this->createExtension($alias));
         }
 
-        (new CleverAgeUiProcessExtension())->prepend($container);
+        ExtensionLoader::prepend($container);
 
         $monolog = $this->getExtensionConfig($container, 'monolog');
         self::assertCount(1, $monolog);
@@ -509,11 +504,11 @@ class CleverAgeUiProcessExtensionTest extends TestCase
             $container->registerExtension($this->createExtension($alias));
         }
         $container->loadFromExtension('security', ['firewalls' => ['main' => ['provider' => 'app_users']]]);
-        $container->registerExtension(new CleverAgeUiProcessExtension());
+        $container->registerExtension((new CleverAgeUiProcessBundle())->getContainerExtension());
         $container->loadFromExtension('clever_age_ui_process', ['security' => ['configure_firewall' => true]]);
         $container->loadFromExtension('clever_age_ui_process', ['security' => ['configure_firewall' => false]]);
 
-        (new CleverAgeUiProcessExtension())->prepend($container);
+        ExtensionLoader::prepend($container);
 
         // Only the application configuration: the last "configure_firewall" value wins
         self::assertSame(
@@ -559,7 +554,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
             $container->loadFromExtension('security', ['firewalls' => ['main' => $firewall]]);
         }
 
-        (new CleverAgeUiProcessExtension())->prepend($container);
+        ExtensionLoader::prepend($container);
 
         $security = $this->getExtensionConfig($container, 'security');
         self::assertCount(\count($applicationValues) + 2, $security);
@@ -577,20 +572,20 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     {
         $container = $this->createContainer('prod');
         $container->registerExtension($this->createExtension('security'));
-        $container->registerExtension(new CleverAgeUiProcessExtension());
+        $container->registerExtension((new CleverAgeUiProcessBundle())->getContainerExtension());
         $container->loadFromExtension('clever_age_ui_process', ['security' => ['configure_firewall' => '%env(bool:UI_FIREWALL)%']]);
 
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('The "clever_age_ui_process.security.configure_firewall" option must be a boolean, "string" given');
 
-        (new CleverAgeUiProcessExtension())->prepend($container);
+        ExtensionLoader::prepend($container);
     }
 
     public function testPrependWithoutTheConfiguredBundles(): void
     {
         $container = $this->createContainer('prod');
 
-        (new CleverAgeUiProcessExtension())->prepend($container);
+        ExtensionLoader::prepend($container);
 
         self::assertSame([], $this->getExtensionConfig($container, 'monolog'));
         self::assertSame([], $this->getExtensionConfig($container, 'doctrine_migrations'));
@@ -606,7 +601,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
         }
         $container->loadFromExtension('framework', ['secret' => 'app']);
 
-        (new CleverAgeUiProcessExtension())->prepend($container);
+        ExtensionLoader::prepend($container);
 
         // The application configuration is processed last, so it can override the bundle one
         $framework = $this->getExtensionConfig($container, 'framework');
@@ -619,6 +614,7 @@ class CleverAgeUiProcessExtensionTest extends TestCase
     {
         $parameterBag->add([
             'kernel.environment' => $env,
+            'kernel.build_dir' => sys_get_temp_dir().'/build',
             'kernel.debug' => false,
             'kernel.project_dir' => sys_get_temp_dir(),
             'kernel.logs_dir' => sys_get_temp_dir().'/logs',

@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Tests;
 
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
@@ -24,7 +23,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 #[CoversClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CleverAgeUiProcessExtension::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
@@ -41,10 +39,12 @@ class CleverAgeUiProcessBundleTest extends TestCase
 
     public function testContainerExtension(): void
     {
-        $extension = (new CleverAgeUiProcessBundle())->getContainerExtension();
+        $bundle = new CleverAgeUiProcessBundle();
+        $extension = $bundle->getContainerExtension();
 
-        self::assertInstanceOf(CleverAgeUiProcessExtension::class, $extension);
         self::assertSame('clever_age_ui_process', $extension->getAlias());
+        // Built once
+        self::assertSame($extension, $bundle->getContainerExtension());
     }
 
     public function testLoginThrottlingPassIsRegistered(): void

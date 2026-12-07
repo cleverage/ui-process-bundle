@@ -16,11 +16,9 @@ namespace CleverAge\UiProcessBundle\Tests\Functional;
 use CleverAge\ProcessBundle\Manager\ProcessManager;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
@@ -40,16 +38,14 @@ use PHPUnit\Framework\Attributes\UsesClass;
  * The process executions, their logs and their heartbeat written with the entity manager given by its name
  * (process_execution.entity_manager): the default one of the test application, by its name.
  */
-#[CoversClass(CleverAgeUiProcessExtension::class)]
 #[CoversClass(ProcessExecutionRepository::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
 #[UsesClass(ProcessExecutionNotifier::class)]
 #[UsesClass(ProcessExecutionEndedEvent::class)]
-#[UsesClass(CleverAgeUiProcessBundle::class)]
+#[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
-#[UsesClass(Configuration::class)]
 #[UsesClass(ProcessExecution::class)]
 #[UsesClass(ProcessEventSubscriber::class)]
 #[UsesClass(ProcessConfigurationsManager::class)]

@@ -164,8 +164,8 @@ clever_age_ui_process:
         roles: ['ROLE_ADMIN']
     logs:
         store_in_database: true
-        database_level: Info # Debug on dev environment
-        file_level: Info # Debug on dev environment
+        database_level: ~ # Debug on dev environment, else Info
+        file_level: ~ # Debug on dev environment, else Info
         report_increment_level: Warning
         database_max_days: ~ # Log retention, see the cleverage:ui-process:purge-logs command
         file_max_days: ~
