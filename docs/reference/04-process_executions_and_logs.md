@@ -289,7 +289,7 @@ The entity manager is the `doctrine.orm.<name>_entity_manager` service. The `Pro
 bundle uses it too (reset by its name when it has been closed); the pages of the UI read the entities with the entity
 manager managing their class (the default one in this example). Each running process then opens one more connection to
 the database. The migrations of the bundle are still executed on the connection of Doctrine Migrations (the same
-database). With SQLite, two connections writing to the same file may wait for each other's lock: keep the default.
+database).
 
 ### Log retention
 
@@ -354,7 +354,6 @@ the table during a maintenance window (no process running: the table is locked w
 |---------------------|-------------------------------|
 | PostgreSQL          | `VACUUM FULL log_record;`     |
 | MySQL / MariaDB     | `OPTIMIZE TABLE log_record;`  |
-| SQLite              | `VACUUM;` (whole database)    |
 
 The command does not run them: they would block the running processes, which write their logs in this table.
 
@@ -364,7 +363,7 @@ The "Process > Logs" menu lists the database logs (250 per page), with their lev
 info ?" column. The detail page displays the log context. They can be filtered by process (or execution), level,
 message, context and date. The message and context filters are case-insensitive, on every database. The context
 filter searches the JSON representation of the context (e.g. `"file":` finds the `file` keys), also with the
-characters escaped by the JSON encoding of Doctrine, kept as they are by PostgreSQL, MariaDB and SQLite (`/` written
+characters escaped by the JSON encoding of Doctrine, kept as they are by PostgreSQL and MariaDB (`/` written
 `\/`, `"` written `\"`, non-ASCII characters written `\uXXXX`): `/var/data` or `Élodie` are found on every database.
 On these databases, the search of a non-ASCII character is case-sensitive (`élodie` does not find `Élodie`).
 
