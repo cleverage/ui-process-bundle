@@ -28,7 +28,8 @@ RUN apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers \
     && docker-php-ext-enable pcov \
     && cd / && rm -rf /tmp/pcov-1.0.12 && apk del .build-deps
 
-# PDO MySQL and PostgreSQL drivers, to run the migrations on the databases of the CI (libpq kept at runtime)
+# PDO drivers of the supported databases, MySQL / MariaDB and PostgreSQL (SQLite is only the default database of the
+# test suite), to run the migrations on them as the CI does (libpq kept at runtime)
 RUN apk add --no-cache libpq \
     && apk add --no-cache --virtual .pdo-build-deps postgresql-dev \
     && docker-php-ext-install pdo_mysql pdo_pgsql \
