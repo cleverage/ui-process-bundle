@@ -107,7 +107,7 @@
         "friendsofphp/php-cs-fixer": "*",
         "masterminds/html5": "^2.7.5",
         "phpstan/extension-installer": "*",
-        "phpstan/phpstan": "<2.4",
+        "phpstan/phpstan": "*",
         "phpstan/phpstan-deprecation-rules": "*",
         "phpstan/phpstan-doctrine": "*",
         "phpstan/phpstan-phpunit": "*",
