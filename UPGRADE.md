@@ -17,6 +17,28 @@ Doctrine ORM 2 is no longer supported: upgrade to Doctrine ORM 3.5 or later. The
 `doctrine/persistence` 3 is no longer supported either: version 4.1 or later is required (the previous versions call
 `spl_object_hash()`, deprecated by PHP 8.6).
 
+### Root of the configuration
+
+The root key of the configuration is renamed from `clever_age_ui_process` to `cleverage_ui_process`, like the other
+`cleverage_*` names of the bundle (service ids, route names, container parameters) and the root of
+`cleverage/process-bundle` 6 (`cleverage_process`). The former key is no longer recognized: `cache:clear` fails with
+`There is no extension able to load the configuration for "clever_age_ui_process" (in "<file>")…`, including the one
+run by Composer after `composer update` (v3 does not know the new key: rename it right after the update). Only the
+configuration of the compiled environment is checked (a `when@prod` section fails on the production deployment only):
+find every use of the former key (YAML files, including the `when@<env>` sections, PHP and XML configuration, kernel):
+
+```bash
+grep -rn 'clever_age_ui_process' config/ src/
+```
+
+and rename it to `cleverage_ui_process`: the YAML key (`cleverage_ui_process:`),
+`$container->extension('cleverage_ui_process', [...])` in a PHP configuration, whose generated config builder
+(Symfony 7.4) is `Symfony\Config\CleverageUiProcessConfig` (instead of `CleverAgeUiProcessConfig`), and the
+`config:dump-reference` / `debug:config` commands (`config:dump-reference cleverage_ui_process`). The names of the
+files created by the Flex recipe (`config/packages/clever_age_ui_process.yaml` and
+`config/routes/clever_age_ui_process.yaml`) are free, you can rename them `cleverage_ui_process.yaml`; the key of the
+routes import needs no change.
+
 ### Removal of the code deprecated in 3.x
 
 The deprecations of 3.x are removed: fix the `Since cleverage/ui-process-bundle 3.x` notices of your logs before

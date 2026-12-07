@@ -228,8 +228,8 @@ On processes logging a lot, storing logs in database may be slow and memory cons
 disable `store_in_database` and rely on the log file (see [troubleshooting](../troubleshooting.md)).
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     logs:
         store_in_database: true
         database_level: Warning # Only warnings and errors in database
@@ -279,8 +279,8 @@ doctrine:
                         type: attribute
                         is_bundle: true
 
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     process_execution:
         entity_manager: process_ui
 ```
@@ -309,8 +309,8 @@ its `outputs`, an invalid `logs` option), with a warning naming it: the other pr
 `ui` or `notification` option of a process does not affect the purge of its logs.
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     logs:
         database_max_days: 30
         file_max_days: 180

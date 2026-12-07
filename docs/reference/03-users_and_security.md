@@ -63,8 +63,8 @@ The UI pages are protected by `#[IsGranted]` attributes, no `access_control` rul
 
 ### Configuring the security in your application
 
-Set `clever_age_ui_process.security.configure_firewall` to `false` (it must be a literal boolean, not a parameter nor an
-environment variable): the bundle no longer adds any `security` configuration, neither the user provider nor the
+Set the `cleverage_ui_process.security.configure_firewall` option to `false` (it must be a literal boolean, not a
+parameter nor an environment variable): the bundle no longer adds any `security` configuration, neither the user provider nor the
 firewall. Configure them in your application, on the firewall and with the provider of your choice. The UI requires:
 
 - a user provider of the `CleverAge\UiProcessBundle\Entity\User` entity, by `email`;
@@ -76,8 +76,8 @@ firewall. Configure them in your application, on the firewall and with the provi
 For instance, with the same behaviour as the bundle configuration on a firewall dedicated to the UI:
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     security:
         configure_firewall: false
 ```
@@ -123,7 +123,7 @@ secrets (passwords, tokens) in the context, and keep in mind that its values com
 [contextual values](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#contextual-values)
 for the options in which they must not be used (e.g. a shell `commandline`).
 
-The roles selectable in the user edit form are configured with `clever_age_ui_process.security.roles` (default
+The roles selectable in the user edit form are configured with `cleverage_ui_process.security.roles` (default
 `['ROLE_ADMIN']`, see [bundle configuration](01-bundle_configuration.md#security)). Add your own roles there if your
 application uses them, e.g. with a `role_hierarchy`.
 

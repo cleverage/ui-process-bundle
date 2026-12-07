@@ -63,7 +63,7 @@ class MonologFilterLevelTest extends FunctionalTestCase
     {
         self::assertSame(['pb_ui_file' => Level::Info, 'pb_ui_orm' => Level::Info], $this->getFilterMinimumLevels());
 
-        $this->createTestClient(['clever_age_ui_process' => ['logs' => ['file_level' => 'Notice', 'database_level' => 'error']]]);
+        $this->createTestClient(['cleverage_ui_process' => ['logs' => ['file_level' => 'Notice', 'database_level' => 'error']]]);
         self::assertSame(['pb_ui_file' => Level::Notice, 'pb_ui_orm' => Level::Error], $this->getFilterMinimumLevels());
     }
 

@@ -56,7 +56,8 @@ large context (e.g. the output of an aggregator: with 100 000 lines, more than 1
 prod environment does not exceed the limit). So, you can:
 - Set `doctrine.dbal.profiling_collect_backtrace: false`
 - Increase `memory_limit` in php.ini
-- Set `clever_age_ui_process.logs.store_in_database: false` or raise `clever_age_ui_process.logs.database_level`
+- Set the `cleverage_ui_process.logs.store_in_database` option to `false` or raise the
+  `cleverage_ui_process.logs.database_level` option
 - Use `--no-debug` flag for `cleverage:process:execute`
 
 See [process executions & logs](reference/04-process_executions_and_logs.md).

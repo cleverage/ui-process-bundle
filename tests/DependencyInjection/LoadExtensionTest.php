@@ -272,7 +272,7 @@ class LoadExtensionTest extends TestCase
     public function testInvalidLogLevel(string $option, mixed $level): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage(\sprintf('Invalid configuration for path "clever_age_ui_process.logs.%s": invalid Monolog level %s, use one of: DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL, ALERT, EMERGENCY.', $option, json_encode($level)));
+        $this->expectExceptionMessage(\sprintf('Invalid configuration for path "cleverage_ui_process.logs.%s": invalid Monolog level %s, use one of: DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL, ALERT, EMERGENCY.', $option, json_encode($level)));
 
         ExtensionLoader::load([['logs' => [$option => $level]]], $this->createContainer('prod'));
     }
@@ -505,8 +505,8 @@ class LoadExtensionTest extends TestCase
         }
         $container->loadFromExtension('security', ['firewalls' => ['main' => ['provider' => 'app_users']]]);
         $container->registerExtension((new CleverAgeUiProcessBundle())->getContainerExtension());
-        $container->loadFromExtension('clever_age_ui_process', ['security' => ['configure_firewall' => true]]);
-        $container->loadFromExtension('clever_age_ui_process', ['security' => ['configure_firewall' => false]]);
+        $container->loadFromExtension('cleverage_ui_process', ['security' => ['configure_firewall' => true]]);
+        $container->loadFromExtension('cleverage_ui_process', ['security' => ['configure_firewall' => false]]);
 
         ExtensionLoader::prepend($container);
 
@@ -573,10 +573,10 @@ class LoadExtensionTest extends TestCase
         $container = $this->createContainer('prod');
         $container->registerExtension($this->createExtension('security'));
         $container->registerExtension((new CleverAgeUiProcessBundle())->getContainerExtension());
-        $container->loadFromExtension('clever_age_ui_process', ['security' => ['configure_firewall' => '%env(bool:UI_FIREWALL)%']]);
+        $container->loadFromExtension('cleverage_ui_process', ['security' => ['configure_firewall' => '%env(bool:UI_FIREWALL)%']]);
 
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('The "clever_age_ui_process.security.configure_firewall" option must be a boolean, "string" given');
+        $this->expectExceptionMessage('The "cleverage_ui_process.security.configure_firewall" option must be a boolean, "string" given');
 
         ExtensionLoader::prepend($container);
     }

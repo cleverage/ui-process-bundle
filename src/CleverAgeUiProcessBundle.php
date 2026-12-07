@@ -37,10 +37,10 @@ use Symfony\Component\Notifier\NotifierInterface;
 final class CleverAgeUiProcessBundle extends AbstractBundle
 {
     /**
-     * The root of the configuration (the one guessed from the bundle name), set before the extension is built: it is
-     * read by prependExtension().
+     * The root of the configuration (not the one guessed from the bundle name, clever_age_ui_process, renamed in
+     * v4.0), set before the extension is built: it is read by prependExtension().
      */
-    protected string $extensionAlias = 'clever_age_ui_process';
+    protected string $extensionAlias = 'cleverage_ui_process';
 
     #[\Override]
     public function build(ContainerBuilder $container): void

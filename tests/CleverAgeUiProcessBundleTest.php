@@ -21,6 +21,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Exception\LogicException;
 
 #[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(LoginThrottlingPass::class)]
@@ -42,9 +43,24 @@ class CleverAgeUiProcessBundleTest extends TestCase
         $bundle = new CleverAgeUiProcessBundle();
         $extension = $bundle->getContainerExtension();
 
-        self::assertSame('clever_age_ui_process', $extension->getAlias());
+        self::assertSame('cleverage_ui_process', $extension->getAlias());
         // Built once
         self::assertSame($extension, $bundle->getContainerExtension());
+    }
+
+    /**
+     * The former root of the configuration is no longer recognized (renamed in v4.0).
+     */
+    public function testFormerAliasIsNotRegistered(): void
+    {
+        $container = new ContainerBuilder();
+        $container->registerExtension((new CleverAgeUiProcessBundle())->getContainerExtension());
+
+        self::assertTrue($container->hasExtension('cleverage_ui_process'));
+        self::assertFalse($container->hasExtension('clever_age_ui_process'));
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Container extension "clever_age_ui_process" is not registered.');
+        $container->loadFromExtension('clever_age_ui_process', []);
     }
 
     public function testLoginThrottlingPassIsRegistered(): void

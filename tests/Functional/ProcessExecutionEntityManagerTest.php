@@ -59,7 +59,7 @@ class ProcessExecutionEntityManagerTest extends FunctionalTestCase
 {
     public function testProcessExecutionWrittenWithTheEntityManager(): void
     {
-        $this->createTestClient(['clever_age_ui_process' => ['process_execution' => ['entity_manager' => 'default']]]);
+        $this->createTestClient(['cleverage_ui_process' => ['process_execution' => ['entity_manager' => 'default']]]);
         /** @var ProcessManager $processManager */
         $processManager = static::getContainer()->get('cleverage_process.manager.process');
         $processManager->execute('test.process');

@@ -67,7 +67,7 @@ class ConfigurationTest extends TestCase
     public function testRootName(): void
     {
         self::assertSame(
-            'clever_age_ui_process',
+            'cleverage_ui_process',
             ExtensionLoader::getConfiguration()->getConfigTreeBuilder()->buildTree()->getName()
         );
     }
@@ -168,35 +168,35 @@ class ConfigurationTest extends TestCase
         yield 'unknown logs key' => [['logs' => ['level' => 'Debug']], 'Unrecognized option "level"'];
         yield 'store_in_database not a boolean' => [
             ['logs' => ['store_in_database' => 'yes']],
-            'clever_age_ui_process.logs.store_in_database',
+            'cleverage_ui_process.logs.store_in_database',
         ];
         yield 'database_max_days lower than 1' => [
             ['logs' => ['database_max_days' => 0]],
-            'clever_age_ui_process.logs.database_max_days',
+            'cleverage_ui_process.logs.database_max_days',
         ];
         yield 'file_max_days not an integer' => [
             ['logs' => ['file_max_days' => '30 days']],
-            'clever_age_ui_process.logs.file_max_days',
+            'cleverage_ui_process.logs.file_max_days',
         ];
-        yield 'roles not an array' => [['security' => ['roles' => 'ROLE_ADMIN']], 'clever_age_ui_process.security.roles'];
-        yield 'role not a scalar' => [['security' => ['roles' => [['ROLE_ADMIN']]]], 'clever_age_ui_process.security.roles'];
-        yield 'configure_firewall not a boolean' => [['security' => ['configure_firewall' => 'no']], 'clever_age_ui_process.security.configure_firewall'];
-        yield 'logo_path not a scalar' => [['design' => ['logo_path' => ['a.png']]], 'clever_age_ui_process.design.logo_path'];
+        yield 'roles not an array' => [['security' => ['roles' => 'ROLE_ADMIN']], 'cleverage_ui_process.security.roles'];
+        yield 'role not a scalar' => [['security' => ['roles' => [['ROLE_ADMIN']]]], 'cleverage_ui_process.security.roles'];
+        yield 'configure_firewall not a boolean' => [['security' => ['configure_firewall' => 'no']], 'cleverage_ui_process.security.configure_firewall'];
+        yield 'logo_path not a scalar' => [['design' => ['logo_path' => ['a.png']]], 'cleverage_ui_process.design.logo_path'];
         yield 'unknown notification status' => [
             ['notification' => ['statuses' => ['started']]],
-            'clever_age_ui_process.notification.statuses',
+            'cleverage_ui_process.notification.statuses',
         ];
         yield 'heartbeat_interval lower than 1' => [
             ['process_execution' => ['heartbeat_interval' => 0]],
-            'clever_age_ui_process.process_execution.heartbeat_interval',
+            'cleverage_ui_process.process_execution.heartbeat_interval',
         ];
         yield 'stale_after not an integer' => [
             ['process_execution' => ['stale_after' => '15 minutes']],
-            'clever_age_ui_process.process_execution.stale_after',
+            'cleverage_ui_process.process_execution.stale_after',
         ];
         yield 'empty entity_manager' => [
             ['process_execution' => ['entity_manager' => '']],
-            'clever_age_ui_process.process_execution.entity_manager',
+            'cleverage_ui_process.process_execution.entity_manager',
         ];
         yield 'notification recipient without email nor phone' => [
             ['notification' => ['recipients' => [[]]]],
