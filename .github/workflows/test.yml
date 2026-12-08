@@ -181,6 +181,17 @@ jobs:
       - name: Validate the schema again
         if: matrix.dbal != '3' || matrix.database != 'postgresql'
         run: tests/App/bin/console doctrine:schema:validate
+      # The entities of the bundle overridden by the ones of the test application, each with an additional column: the
+      # schema of the migrations only lacks these columns
+      - name: Check the schema of the overriding entities
+        if: matrix.dbal != '3' || matrix.database != 'postgresql'
+        env:
+          UI_PROCESS_BUNDLE_TESTS_OVERRIDE_ENTITIES: 1
+        run: |
+          sql=$(tests/App/bin/console doctrine:schema:update --dump-sql | grep -v '^\s*$')
+          echo "$sql"
+          test "$(echo "$sql" | wc -l)" -eq 4
+          test -z "$(echo "$sql" | grep -v -E '^ALTER TABLE (process_user ADD department|process_execution ADD origin|log_record ADD host|process_schedule ADD comment) ')"
       # The queries of the logs list on this database, e.g. the filter on the JSON context (failed on PostgreSQL); the
       # functional test creates its own schema. The deprecations of the dependencies are checked by the test job
       - name: Run the functional test of the logs list

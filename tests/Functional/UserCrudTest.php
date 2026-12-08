@@ -24,6 +24,8 @@ use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
 use CleverAge\UiProcessBundle\Form\LaunchFormOptionsResolver;
@@ -67,6 +69,8 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(ProcessExecutionRepository::class)]
 #[UsesClass(DoctrineProcessHandler::class)]
 #[UsesClass(ProcessHandler::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class UserCrudTest extends FunctionalTestCase
 {
     public function testIndex(): void

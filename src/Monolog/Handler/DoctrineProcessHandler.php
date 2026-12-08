@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Monolog\Handler;
 
+use CleverAge\UiProcessBundle\Entity\LogRecord as LogRecordEntity;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Manager\ProcessExecutionManager;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -38,6 +39,8 @@ class DoctrineProcessHandler extends AbstractProcessingHandler
     private bool $shutdownFunctionRegistered = false;
     private int $writeRightAwayInterval = 5;
     private ?float $lastWriteTime = null;
+    /** @var class-string<LogRecordEntity> */
+    private string $logRecordClass = LogRecordEntity::class;
 
     public function __construct(int|string|Level $level = Level::Debug, bool $bubble = true)
     {
@@ -48,6 +51,14 @@ class DoctrineProcessHandler extends AbstractProcessingHandler
     public function setEntityManager(EntityManagerInterface $em): void
     {
         $this->em = $em;
+    }
+
+    /**
+     * @param class-string<LogRecordEntity> $logRecordClass the configured class of the log records
+     */
+    public function setLogRecordClass(string $logRecordClass): void
+    {
+        $this->logRecordClass = $logRecordClass;
     }
 
     public function setProcessExecutionManager(ProcessExecutionManager $processExecutionManager): void
@@ -141,7 +152,7 @@ class DoctrineProcessHandler extends AbstractProcessingHandler
             $currentProcessExecution = $this->processExecutionManager?->getManagedProcessExecution();
             foreach ($records as $record) {
                 if ($currentProcessExecution instanceof ProcessExecution) {
-                    $entity = new \CleverAge\UiProcessBundle\Entity\LogRecord($record, $currentProcessExecution);
+                    $entity = new $this->logRecordClass($record, $currentProcessExecution);
                     $this->em?->persist($entity);
                     $entities[] = $entity;
                 }
@@ -284,10 +295,10 @@ class DoctrineProcessHandler extends AbstractProcessingHandler
      * of the process tasks, sharing the entity manager (an error of the computation of the changes, e.g. a new entity
      * not persisted, is not caught).
      *
-     * @param list<\CleverAge\UiProcessBundle\Entity\LogRecord> $entities
-     * @param bool                                              $computeChanges false: false when entities of the
-     *                                                                          tasks are managed, without computing their
-     *                                                                          changes (cost proportional to their number)
+     * @param list<LogRecordEntity> $entities
+     * @param bool                  $computeChanges false: false when entities of the
+     *                                              tasks are managed, without computing their
+     *                                              changes (cost proportional to their number)
      */
     private function hasOnlyLogsToWrite(?ProcessExecution $currentProcessExecution, array $entities, bool $computeChanges = true): bool
     {
@@ -339,7 +350,7 @@ class DoctrineProcessHandler extends AbstractProcessingHandler
     }
 
     /**
-     * @param list<\CleverAge\UiProcessBundle\Entity\LogRecord> $entities
+     * @param list<LogRecordEntity> $entities
      */
     private function onWriteFailure(\Throwable $exception, int $count, array $entities): void
     {

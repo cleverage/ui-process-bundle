@@ -105,6 +105,7 @@
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^3|^4",
+        "doctrine/event-manager": "^2.1",
         "friendsofphp/php-cs-fixer": "*",
         "masterminds/html5": "^2.7.5",
         "phpstan/extension-installer": "*",

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Functional;
 
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
 use CleverAge\UiProcessBundle\Tests\App\DatabaseSchema;
@@ -33,7 +34,17 @@ abstract class FunctionalTestCase extends WebTestCase
 
     protected function setUp(): void
     {
-        $this->createTestClient();
+        $this->createTestClient($this->getTestClientConfig());
+    }
+
+    /**
+     * Additional configuration of the test application created for each test, by extension alias.
+     *
+     * @return array<string, array<mixed>>
+     */
+    protected function getTestClientConfig(): array
+    {
+        return [];
     }
 
     /**
@@ -76,7 +87,11 @@ abstract class FunctionalTestCase extends WebTestCase
      */
     protected function createUser(string $email = 'user@example.com', array $roles = [], string $password = 'password'): User
     {
-        $user = new User();
+        /** @var EntityClasses $entityClasses */
+        $entityClasses = static::getContainer()->get('cleverage_ui_process.entity_classes');
+        // The configured class: the bundle one, or the overriding one of the test application (TestKernel::OVERRIDE_ENTITIES)
+        $class = $entityClasses->get(User::class);
+        $user = new $class();
         $user->setEmail($email);
         $user->setRoles($roles);
         $user->setPassword($password);

@@ -13,12 +13,16 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Functional;
 
+use CleverAge\UiProcessBundle\CacheWarmer\EntitiesCacheWarmer;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\EntitiesPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
@@ -59,6 +63,10 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(NotificationTrigger::class)]
 #[UsesClass(ProcessExecutionNotification::class)]
 #[UsesClass(ProcessExecutionStopChecker::class)]
+#[UsesClass(EntitiesCacheWarmer::class)]
+#[UsesClass(EntitiesPass::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class MonologFilterLevelTest extends FunctionalTestCase
 {
     public function testTheFiltersAcceptTheLevelOfTheirHandler(): void

@@ -14,7 +14,24 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Tests\DependencyInjection;
 
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Entity\LogRecord;
+use CleverAge\UiProcessBundle\Entity\ProcessExecution;
+use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
+use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
+use CleverAge\UiProcessBundle\Tests\App\ConstructorEntity\IntersectionConstructorLogRecord;
+use CleverAge\UiProcessBundle\Tests\App\ConstructorEntity\OverridingTypeConstructorLogRecord;
+use CleverAge\UiProcessBundle\Tests\App\ConstructorEntity\WideConstructorProcessExecution;
+use CleverAge\UiProcessBundle\Tests\App\Entity\LogRecord as TestLogRecord;
+use CleverAge\UiProcessBundle\Tests\App\Entity\ProcessExecution as TestProcessExecution;
+use CleverAge\UiProcessBundle\Tests\App\Entity\ProcessSchedule as TestProcessSchedule;
+use CleverAge\UiProcessBundle\Tests\App\Entity\User as TestUser;
+use CleverAge\UiProcessBundle\Tests\App\InvalidEntity\AbstractProcessExecution;
+use CleverAge\UiProcessBundle\Tests\App\InvalidEntity\ConstructorProcessExecution;
+use CleverAge\UiProcessBundle\Tests\App\InvalidEntity\NotExtending;
+use CleverAge\UiProcessBundle\Tests\App\InvalidEntity\TypeConstructorProcessExecution;
+use CleverAge\UiProcessBundle\Tests\App\InvalidEntity\VariadicConstructorProcessExecution;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -24,6 +41,7 @@ use Symfony\Component\Config\Definition\Processor;
 
 #[CoversClass(CleverAgeUiProcessBundle::class)]
 #[UsesClass(NotificationTrigger::class)]
+#[UsesClass(EntityClasses::class)]
 class ConfigurationTest extends TestCase
 {
     /**
@@ -58,6 +76,12 @@ class ConfigurationTest extends TestCase
                     'heartbeat_interval' => 5,
                     'stale_after' => 900,
                     'entity_manager' => null,
+                ],
+                'entities' => [
+                    'user' => ['class' => User::class],
+                    'process_execution' => ['class' => ProcessExecution::class],
+                    'log_record' => ['class' => LogRecord::class],
+                    'process_schedule' => ['class' => ProcessSchedule::class],
                 ],
             ],
             $this->process([])
@@ -105,6 +129,12 @@ class ConfigurationTest extends TestCase
                     'stale_after' => 3600,
                     'entity_manager' => 'process_ui',
                 ],
+                'entities' => [
+                    'user' => ['class' => TestUser::class],
+                    'process_execution' => ['class' => TestProcessExecution::class],
+                    'log_record' => ['class' => TestLogRecord::class],
+                    'process_schedule' => ['class' => TestProcessSchedule::class],
+                ],
             ],
             $this->process([
                 'security' => ['roles' => ['ROLE_ADMIN', 'ROLE_OPERATOR'], 'configure_firewall' => false],
@@ -124,8 +154,37 @@ class ConfigurationTest extends TestCase
                     'recipients' => [['email' => 'ops@example.com'], ['phone' => '+33600000000']],
                 ],
                 'process_execution' => ['heartbeat_interval' => 10, 'stale_after' => 3600, 'entity_manager' => 'process_ui'],
+                'entities' => [
+                    // A leading backslash is removed
+                    'user' => ['class' => '\\'.TestUser::class],
+                    'process_execution' => ['class' => TestProcessExecution::class],
+                    'log_record' => ['class' => TestLogRecord::class],
+                    'process_schedule' => ['class' => TestProcessSchedule::class],
+                ],
             ])
         );
+    }
+
+    /**
+     * Constructors accepting the arguments of the class of the bundle with wider types (union, mixed, object,
+     * intersection), or typed with the overriding entity of the application (its consistency with the configured class
+     * of this entity is checked by the extension, see LoadExtensionTest).
+     *
+     * @return iterable<string, array{string, class-string}>
+     */
+    public static function provideValidEntityConstructors(): iterable
+    {
+        yield 'wider types' => ['process_execution', WideConstructorProcessExecution::class];
+        yield 'object and intersection types' => ['log_record', IntersectionConstructorLogRecord::class];
+        yield 'overriding entity type' => ['log_record', OverridingTypeConstructorLogRecord::class];
+    }
+
+    #[DataProvider('provideValidEntityConstructors')]
+    public function testValidEntityConstructor(string $key, string $class): void
+    {
+        $config = $this->process(['entities' => [$key => ['class' => $class]]]);
+
+        self::assertSame(['class' => $class], ((array) $config['entities'])[$key]);
     }
 
     public function testPartialConfigurationKeepsOtherDefaults(): void
@@ -197,6 +256,38 @@ class ConfigurationTest extends TestCase
         yield 'empty entity_manager' => [
             ['process_execution' => ['entity_manager' => '']],
             'cleverage_ui_process.process_execution.entity_manager',
+        ];
+        yield 'empty entity class' => [
+            ['entities' => ['user' => ['class' => '']]],
+            'cleverage_ui_process.entities.user.class',
+        ];
+        yield 'entity class not found' => [
+            ['entities' => ['user' => ['class' => 'App\\Entity\\Missing']]],
+            'Invalid configuration for path "cleverage_ui_process.entities.user.class": The class "App\\Entity\\Missing" does not exist.',
+        ];
+        yield 'entity class not extending the bundle one' => [
+            ['entities' => ['process_execution' => ['class' => NotExtending::class]]],
+            \sprintf('The class "%s" must extend "%s".', NotExtending::class, ProcessExecution::class),
+        ];
+        yield 'entity class extending another entity of the bundle' => [
+            ['entities' => ['user' => ['class' => TestProcessExecution::class]]],
+            \sprintf('The class "%s" must extend "%s".', TestProcessExecution::class, User::class),
+        ];
+        yield 'abstract entity class' => [
+            ['entities' => ['process_execution' => ['class' => AbstractProcessExecution::class]]],
+            \sprintf('The class "%s" must be instantiable', AbstractProcessExecution::class),
+        ];
+        yield 'entity class requiring more constructor arguments' => [
+            ['entities' => ['process_execution' => ['class' => ConstructorProcessExecution::class]]],
+            \sprintf('The constructor of "%s" must not require more arguments than the one of "%s" (3)', ConstructorProcessExecution::class, ProcessExecution::class),
+        ];
+        yield 'entity class with incompatible constructor arguments' => [
+            ['entities' => ['process_execution' => ['class' => TypeConstructorProcessExecution::class]]],
+            \sprintf('The argument #1 ($context) of the constructor of "%s" must accept the type of the argument #1 ($code) of the constructor of "%s" (string)', TypeConstructorProcessExecution::class, ProcessExecution::class),
+        ];
+        yield 'entity class with a variadic constructor argument of another type' => [
+            ['entities' => ['process_execution' => ['class' => VariadicConstructorProcessExecution::class]]],
+            \sprintf('The argument #3 ($arguments) of the constructor of "%s" must accept the type of the argument #3 ($context) of the constructor of "%s" (?array)', VariadicConstructorProcessExecution::class, ProcessExecution::class),
         ];
         yield 'notification recipient without email nor phone' => [
             ['notification' => ['recipients' => [[]]]],

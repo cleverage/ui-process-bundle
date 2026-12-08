@@ -15,7 +15,10 @@ declare(strict_types=1);
 use CleverAge\UiProcessBundle\Tests\App\TestKernel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 
-// Console of the test application, used by the CI to run the migrations (DATABASE_URL)
+// Console of the test application, used by the CI to run the migrations (DATABASE_URL), with the entities of the bundle
+// overridden by the ones of tests/App/Entity when UI_PROCESS_BUNDLE_TESTS_OVERRIDE_ENTITIES is set
 require dirname(__DIR__, 3).'/vendor/autoload.php';
 
-exit((new Application(new TestKernel('test', true)))->run());
+$config = in_array(getenv('UI_PROCESS_BUNDLE_TESTS_OVERRIDE_ENTITIES'), [false, '', '0'], true) ? [] : TestKernel::OVERRIDE_ENTITIES;
+
+exit((new Application(new TestKernel('test', true, $config)))->run());

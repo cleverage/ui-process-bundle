@@ -16,6 +16,7 @@ namespace CleverAge\UiProcessBundle\Controller\Admin;
 use CleverAge\UiProcessBundle\Admin\Field\ContextField;
 use CleverAge\UiProcessBundle\Admin\Field\EnumField;
 use CleverAge\UiProcessBundle\Admin\Filter\ProcessExecutionDurationFilter;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessExecutionStatus;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
@@ -58,7 +59,7 @@ class ProcessExecutionCrudController extends AbstractCrudController
 
     public static function getEntityFqcn(): string
     {
-        return ProcessExecution::class;
+        return EntityClasses::current(ProcessExecution::class);
     }
 
     #[\Override]

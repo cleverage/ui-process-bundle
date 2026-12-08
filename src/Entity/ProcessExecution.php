@@ -14,59 +14,44 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Entity;
 
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessExecutionStatus;
-use Doctrine\DBAL\Types\Types;
-use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\String\UnicodeString;
 
-#[ORM\Entity]
-#[ORM\Table(name: 'process_execution')]
-#[ORM\Index(name: 'idx_process_execution_code', columns: ['code'])]
-#[ORM\Index(name: 'idx_process_execution_start_date', columns: ['start_date'])]
-// The last execution of each process of the process list
-#[ORM\Index(name: 'idx_process_execution_code_start_date', columns: ['code', 'start_date'])]
-class ProcessExecution implements \Stringable
+/**
+ * Mapped in config/doctrine/ProcessExecution.orm.xml. Can be overridden by an entity of the application extending it (option
+ * "cleverage_ui_process.entities.process_execution.class"): see the "Override the entities" page of the reference.
+ */
+class ProcessExecution implements ProcessExecutionInterface, \Stringable
 {
     use EncodableContextTrait;
 
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column(name: 'id')]
     private ?int $id = null;
 
-    #[ORM\Column(name: 'code', type: Types::STRING, length: 255)]
     public readonly string $code;
 
-    #[ORM\Column(name: 'start_date', type: Types::DATETIME_IMMUTABLE)]
     public readonly \DateTimeImmutable $startDate;
 
-    #[ORM\Column(name: 'end_date', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?\DateTimeImmutable $endDate = null;
 
-    #[ORM\Column(name: 'status', type: Types::STRING, enumType: ProcessExecutionStatus::class)]
     public ProcessExecutionStatus $status = ProcessExecutionStatus::Started;
 
     /**
      * Requested from the UI: the process is stopped before its next task execution.
      */
-    #[ORM\Column(name: 'stop_requested_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?\DateTimeImmutable $stopRequestedAt = null;
 
     /**
      * Updated while the process runs (see ProcessExecutionStopChecker), written with DBAL by the running process.
      */
-    #[ORM\Column(name: 'heartbeat_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?\DateTimeImmutable $heartbeatAt = null;
 
     /**
      * @var array<string, mixed>
      */
-    #[ORM\Column(name: 'report', type: Types::JSON)]
     private array $report = [];
 
     /**
      * @var array<string|int, mixed>
      */
-    #[ORM\Column(name: 'context', type: Types::JSON, nullable: true)]
     private ?array $context;
 
     public function getId(): ?int
@@ -79,7 +64,7 @@ class ProcessExecution implements \Stringable
      */
     public function __construct(
         string $code,
-        #[ORM\Column(name: 'log_filename', type: Types::STRING, length: 255)] public readonly string $logFilename,
+        public readonly string $logFilename,
         ?array $context = [],
     ) {
         $this->code = (string) (new UnicodeString($code))->truncate(255);

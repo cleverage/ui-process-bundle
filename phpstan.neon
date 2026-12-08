@@ -4,6 +4,9 @@ parameters:
         - config
         - src
         - tests
+    # The entities of the bundle are mapped in XML (config/doctrine/)
+    doctrine:
+        objectManagerLoader: tests/object-manager.php
     # Same ignores in all the process bundles: not all of them match in each bundle
     reportUnmatchedIgnoredErrors: false
     ignoreErrors:

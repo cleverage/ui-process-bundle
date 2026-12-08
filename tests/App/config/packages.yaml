@@ -52,7 +52,7 @@ doctrine:
         # the schema created by the migrations with it)
         mappings:
             CleverAgeUiProcessBundle:
-                type: attribute
+                type: xml
                 is_bundle: true
 
 monolog:

@@ -18,7 +18,9 @@ use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
-use CleverAge\UiProcessBundle\Entity\User;
+use CleverAge\UiProcessBundle\Entity\LogRecord;
+use CleverAge\UiProcessBundle\Entity\ProcessExecution;
+use CleverAge\UiProcessBundle\Entity\UserInterface;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use CleverAge\UiProcessBundle\Manager\ProcessExecutionManager;
@@ -28,6 +30,8 @@ use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
 use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
+use CleverAge\UiProcessBundle\Tests\App\ConstructorEntity\OverridingTypeConstructorLogRecord;
+use CleverAge\UiProcessBundle\Tests\App\Entity\ProcessExecution as TestProcessExecution;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -289,6 +293,29 @@ class LoadExtensionTest extends TestCase
         yield 'report increment level, upper case name' => ['report_increment_level', 'ERROR'];
     }
 
+    /**
+     * A constructor typed with an overriding entity must accept the configured class of this entity, passed by the
+     * bundle.
+     */
+    public function testEntityConstructorTypedWithAnotherClassThanTheConfiguredOne(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid configuration for path "cleverage_ui_process.entities.log_record.class": the argument #2 ($processExecution) of the constructor of "%s" (%s) must accept the configured class of "%s" (option "cleverage_ui_process.entities.process_execution.class"), "%s"', OverridingTypeConstructorLogRecord::class, TestProcessExecution::class, ProcessExecution::class, ProcessExecution::class));
+
+        ExtensionLoader::load([['entities' => ['log_record' => ['class' => OverridingTypeConstructorLogRecord::class]]]], $this->createContainer('prod'));
+    }
+
+    public function testEntityConstructorTypedWithTheConfiguredClass(): void
+    {
+        $container = $this->createContainer('prod');
+        ExtensionLoader::load([['entities' => [
+            'process_execution' => ['class' => TestProcessExecution::class],
+            'log_record' => ['class' => OverridingTypeConstructorLogRecord::class],
+        ]]], $container);
+
+        self::assertSame(OverridingTypeConstructorLogRecord::class, $container->getParameter('cleverage_ui_process.entities')[LogRecord::class] ?? null);
+    }
+
     #[DataProvider('provideValidLogLevels')]
     public function testValidLogLevel(string $option, int|string $level): void
     {
@@ -480,7 +507,7 @@ class LoadExtensionTest extends TestCase
         // Only appended: a prepended firewall would prevent the application from declaring its other firewalls
         self::assertCount(1, $security);
         self::assertSame(
-            ['process_user_provider' => ['entity' => ['class' => User::class, 'property' => 'email']]],
+            ['process_user_provider' => ['entity' => ['class' => UserInterface::class, 'property' => 'email']]],
             $security[0]['providers']
         );
         self::assertSame(

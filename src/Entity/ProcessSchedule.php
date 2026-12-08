@@ -14,30 +14,23 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Entity;
 
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessScheduleType;
-use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
 use CleverAge\UiProcessBundle\Validator\CronExpression;
 use CleverAge\UiProcessBundle\Validator\EveryExpression;
 use CleverAge\UiProcessBundle\Validator\IsValidProcessCode;
-use Doctrine\DBAL\Types\Types;
-use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
-#[ORM\Entity(repositoryClass: ProcessScheduleRepository::class)]
-#[ORM\Table(name: 'process_schedule')]
-class ProcessSchedule
+/**
+ * Mapped in config/doctrine/ProcessSchedule.orm.xml. Can be overridden by an entity of the application extending it (option
+ * "cleverage_ui_process.entities.process_schedule.class"): see the "Override the entities" page of the reference.
+ */
+class ProcessSchedule implements ProcessScheduleInterface
 {
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column(name: 'id')]
     private ?int $id = null;
 
-    #[ORM\Column(name: 'process', length: 255)]
     #[IsValidProcessCode]
     private string $process;
 
-    #[ORM\Column(name: 'type', length: 6)]
     private ProcessScheduleType $type;
-    #[ORM\Column(name: 'expression', length: 255)]
     #[Assert\When(
         expression: 'this.getType().value == "cron"', constraints: [new CronExpression()]
     )]
@@ -46,16 +39,13 @@ class ProcessSchedule
     )]
     private string $expression;
 
-    #[ORM\Column(name: 'input', length: 255, nullable: true)]
     private ?string $input = null;
 
     /**
      * @var string|array<string|int, mixed>
      */
-    #[ORM\Column(name: 'context', type: Types::JSON)]
     private string|array $context = [];
 
-    #[ORM\Column(name: 'enabled', options: ['default' => true])]
     private bool $enabled = true;
 
     public function getId(): ?int

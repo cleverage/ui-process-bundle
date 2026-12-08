@@ -37,7 +37,49 @@ class TestKernel extends Kernel
 {
     use MicroKernelTrait;
 
+    /**
+     * Configuration overriding the entities of the bundle with the ones of tests/App/Entity, mapped in the default
+     * entity manager (also used by the CI, see bin/console).
+     */
+    public const array OVERRIDE_ENTITIES = [
+        'cleverage_ui_process' => [
+            'entities' => [
+                'user' => ['class' => Entity\User::class],
+                'process_execution' => ['class' => Entity\ProcessExecution::class],
+                'log_record' => ['class' => Entity\LogRecord::class],
+                'process_schedule' => ['class' => Entity\ProcessSchedule::class],
+            ],
+        ],
+        'doctrine' => [
+            'orm' => [
+                'mappings' => [
+                    'TestEntities' => [
+                        'type' => 'attribute',
+                        'is_bundle' => false,
+                        'dir' => '%kernel.project_dir%/Entity',
+                        'prefix' => 'CleverAge\\UiProcessBundle\\Tests\\App\\Entity',
+                    ],
+                ],
+            ],
+        ],
+    ];
+
     private static ?string $runDir = null;
+
+    /**
+     * The configuration overriding the entities (OVERRIDE_ENTITIES), with additional configuration.
+     *
+     * @param array<string, array<mixed>> $config
+     *
+     * @return array<string, array<mixed>>
+     */
+    public static function overrideEntities(array $config = []): array
+    {
+        /** @var array<string, array<mixed>> $merged */
+        $merged = array_merge_recursive(self::OVERRIDE_ENTITIES, $config);
+
+        return $merged;
+    }
 
     /**
      * @param array<string, array<mixed>> $config Additional configuration, by extension alias
