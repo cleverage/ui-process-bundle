@@ -13,14 +13,11 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Entity;
 
-use Doctrine\DBAL\Types\Types;
-use Doctrine\ORM\Mapping as ORM;
-
-#[ORM\Entity]
-#[ORM\Table(name: 'log_record')]
-#[ORM\Index(name: 'idx_log_record_level', columns: ['level'])]
-#[ORM\Index(name: 'idx_log_record_created_at', columns: ['created_at'])]
-class LogRecord
+/**
+ * Mapped in config/doctrine/LogRecord.orm.xml. Can be overridden by an entity of the application extending it (option
+ * "cleverage_ui_process.entities.log_record.class"): see the "Override the entities" page of the reference.
+ */
+class LogRecord implements LogRecordInterface
 {
     use EncodableContextTrait;
 
@@ -30,25 +27,17 @@ class LogRecord
     /** Characters (code points) of a string of the context */
     private const int MAX_STRING_LENGTH = 65536;
 
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column(name: 'id', type: Types::BIGINT)]
     private ?int $id = null;
 
-    #[ORM\Column(name: 'channel', type: Types::STRING, length: 64)]
     public readonly string $channel;
 
-    #[ORM\Column(name: 'level', type: Types::INTEGER)]
     public readonly int $level;
 
-    #[ORM\Column(name: 'message', type: Types::STRING, length: 512)]
     public readonly string $message;
 
-    /** @var array<mixed> $context */
-    #[ORM\Column(name: 'context', type: Types::JSON)]
+    /** @var array<mixed> */
     public readonly array $context;
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     public readonly \DateTimeImmutable $createdAt;
 
     public function getId(): ?int
@@ -58,8 +47,6 @@ class LogRecord
 
     public function __construct(
         \Monolog\LogRecord $record,
-        #[ORM\ManyToOne(targetEntity: ProcessExecution::class, cascade: ['persist'])]
-        #[ORM\JoinColumn(name: 'process_execution_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
         private readonly ProcessExecution $processExecution,
     ) {
         $this->channel = $this->truncate($record->channel, 64);

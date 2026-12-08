@@ -17,6 +17,7 @@ use CleverAge\UiProcessBundle\Admin\Field\ContextField;
 use CleverAge\UiProcessBundle\Admin\Field\EnumField;
 use CleverAge\UiProcessBundle\Admin\Filter\LogProcessFilter;
 use CleverAge\UiProcessBundle\Admin\Filter\ProcessExecutionDurationFilter;
+use CleverAge\UiProcessBundle\CacheWarmer\EntitiesCacheWarmer;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\Controller\Admin\LogRecordCrudController;
@@ -27,9 +28,12 @@ use CleverAge\UiProcessBundle\Controller\Admin\Security\LoginController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
 use CleverAge\UiProcessBundle\Controller\ProcessExecuteController;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\EntitiesPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
@@ -109,6 +113,10 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(NotificationTrigger::class)]
 #[UsesClass(ProcessExecutionNotifier::class)]
 #[UsesClass(ProcessExecutionStopChecker::class)]
+#[UsesClass(EntitiesCacheWarmer::class)]
+#[UsesClass(EntitiesPass::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class LoginThrottlingTest extends FunctionalTestCase
 {
     private const string TOKEN = 'api-token';

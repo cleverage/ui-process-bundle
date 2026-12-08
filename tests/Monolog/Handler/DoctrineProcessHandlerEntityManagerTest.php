@@ -20,6 +20,8 @@ use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessExecutionStatus;
 use CleverAge\UiProcessBundle\Entity\LogRecord;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
@@ -69,6 +71,8 @@ use Symfony\Component\Process\Process;
 #[UsesClass(ProcessExecutionRepository::class)]
 #[UsesClass(ProcessHandler::class)]
 #[UsesClass(User::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class DoctrineProcessHandlerEntityManagerTest extends KernelTestCase
 {
     private EntityManagerInterface $entityManager;

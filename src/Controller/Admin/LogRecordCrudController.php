@@ -18,6 +18,7 @@ use CleverAge\UiProcessBundle\Admin\Field\ContextField;
 use CleverAge\UiProcessBundle\Admin\Field\LogLevelField;
 use CleverAge\UiProcessBundle\Admin\Filter\LogProcessFilter;
 use CleverAge\UiProcessBundle\Admin\Filter\LogTextFilter;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\LogRecord;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -50,7 +51,7 @@ class LogRecordCrudController extends AbstractCrudController
 
     public static function getEntityFqcn(): string
     {
-        return LogRecord::class;
+        return EntityClasses::current(LogRecord::class);
     }
 
     #[\Override]

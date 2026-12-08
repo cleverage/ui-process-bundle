@@ -14,8 +14,10 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Repository;
 
 use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
+use CleverAge\UiProcessBundle\Entity\ProcessScheduleInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Query;
 
 /**
@@ -30,7 +32,10 @@ final class ProcessScheduleRepository extends EntityRepository
 {
     public function __construct(EntityManagerInterface $em)
     {
-        parent::__construct($em, $em->getClassMetadata(ProcessSchedule::class));
+        // The configured class of the schedules (resolve_target_entities)
+        /** @var ClassMetadata<ProcessSchedule> $metadata */
+        $metadata = $em->getClassMetadata(ProcessScheduleInterface::class);
+        parent::__construct($em, $metadata);
     }
 
     /**

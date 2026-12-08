@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Controller\Admin;
 
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -43,10 +44,14 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_USER')]
 class UserCrudController extends AbstractCrudController
 {
-    /** @param array<string, string> $roles */
+    /**
+     * @param array<string, string> $roles
+     * @param class-string<User>    $userClass the configured class of the users
+     */
     public function __construct(
         private readonly array $roles,
         private readonly AdminUrlGenerator $adminUrlGenerator,
+        private readonly string $userClass = User::class,
     ) {
     }
 
@@ -61,7 +66,7 @@ class UserCrudController extends AbstractCrudController
 
     public static function getEntityFqcn(): string
     {
-        return User::class;
+        return EntityClasses::current(User::class);
     }
 
     #[\Override]
@@ -142,7 +147,7 @@ class UserCrudController extends AbstractCrudController
         /** @var ManagerRegistry $doctrine */
         $doctrine = $this->container->get('doctrine');
         /** @var EntityManagerInterface $entityManager */
-        $entityManager = $doctrine->getManagerForClass(User::class);
+        $entityManager = $doctrine->getManagerForClass($this->userClass);
         $this->persistEntity($entityManager, $user);
         $this->addFlash('success', 'New token generated '.$token.' (keep it in secured area. This token will never be displayed anymore)');
 

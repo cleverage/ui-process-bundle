@@ -18,6 +18,7 @@
     - [Console commands](reference/07-console_commands.md)
     - [Messenger & asynchronous execution](reference/08-messenger.md)
     - [Notifications](reference/09-notifications.md)
+    - [Override the entities](reference/10-entities.md)
 - [Troubleshooting](troubleshooting.md)
 - [CleverAge/ProcessBundle documentation](https://github.com/cleverage/process-bundle/blob/main/docs/index.md)
 
@@ -118,7 +119,9 @@ the `cleverage_ui_process.security.configure_firewall` option to `false`. See [u
 Supported databases: **MySQL / MariaDB** and **PostgreSQL** (maintained versions), with Doctrine ORM 3.5 or later.
 
 The tables and columns of the entities have explicit names, those created by the migrations of the bundle: they do
-not depend on the Doctrine naming strategy of the application.
+not depend on the Doctrine naming strategy of the application. The entities are mapped in XML (`config/doctrine/` of
+the bundle, detected by `auto_mapping` or a mapping with `is_bundle: true` and `type: xml`), and can be extended by
+entities of your application, e.g. to add fields: see [override the entities](reference/10-entities.md).
 
 The bundle registers its own Doctrine migrations (`CleverAge\UiProcessBundle\Migrations`). Run them, then create a
 first user:

@@ -32,6 +32,15 @@ cleverage_ui_process:
         heartbeat_interval: 5
         stale_after: 900
         entity_manager: ~
+    entities:
+        user:
+            class: CleverAge\UiProcessBundle\Entity\User
+        process_execution:
+            class: CleverAge\UiProcessBundle\Entity\ProcessExecution
+        log_record:
+            class: CleverAge\UiProcessBundle\Entity\LogRecord
+        process_schedule:
+            class: CleverAge\UiProcessBundle\Entity\ProcessSchedule
 ```
 
 Options
@@ -93,6 +102,18 @@ See [stopping a process execution](04-process_executions_and_logs.md#stopping-a-
 | `stale_after`        | `int` | `900`   | Seconds without heartbeat after which a started process execution is displayed as not responding, and can be marked as failed (minimum `1`). Keep it above the longest task call of your processes. |
 | `entity_manager`     | `?string` | `null` | Name of the Doctrine entity manager writing the process executions, their logs and their heartbeat (`null`: the default one, shared with the process tasks). See [entity manager of the process executions](04-process_executions_and_logs.md#entity-manager-of-the-process-executions). |
 
+### entities
+
+Class of each entity: the class of the bundle, or an entity of your application extending it, which keeps its table.
+See [override the entities](10-entities.md).
+
+| Key                       | Type     | Default                                             |
+|---------------------------|----------|-----------------------------------------------------|
+| `user.class`              | `string` | `CleverAge\UiProcessBundle\Entity\User`             |
+| `process_execution.class` | `string` | `CleverAge\UiProcessBundle\Entity\ProcessExecution` |
+| `log_record.class`        | `string` | `CleverAge\UiProcessBundle\Entity\LogRecord`        |
+| `process_schedule.class`  | `string` | `CleverAge\UiProcessBundle\Entity\ProcessSchedule`  |
+
 Container parameters
 --------------------
 
@@ -115,11 +136,13 @@ Configuration added to other bundles
 
 The bundle configures other bundles, so that it works out of the box. The Messenger configuration is prepended: your
 application configuration overrides it. The other ones are added after your application configuration, so they override
-it. Each one is skipped when the bundle is not enabled.
+it. Each one is skipped when the bundle is not enabled. The Doctrine services are changed by a compiler pass, along
+with yours (`resolve_target_entities` of your application included).
 
 | Bundle               | Configuration                                                                                                                                                                                   |
 |----------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `monolog`            | `pb_ui_file` and `pb_ui_orm` handlers (with their `*_filter` handlers) listening to the `cleverage_process` and `cleverage_process_task` channels. See [process executions & logs](04-process_executions_and_logs.md). |
 | `doctrine_migrations` | Migrations path `CleverAge\UiProcessBundle\Migrations`.                                                                                                                                        |
 | `framework`          | Messenger `execute_process` transport (`doctrine://default`, no retry) and routing of `ProcessExecuteMessage` to it. See [messenger](08-messenger.md).                                            |
-| `security`           | `process_user_provider` user provider and the `main` firewall, unless `security.configure_firewall` is `false`. See [users & security](03-users_and_security.md).                              |
+| `security`           | `process_user_provider` user provider (of `CleverAge\UiProcessBundle\Entity\UserInterface`, resolved to the configured class of the users) and the `main` firewall, unless `security.configure_firewall` is `false`. See [users & security](03-users_and_security.md). |
+| `doctrine`           | The interfaces of the entities resolved to their configured classes (`resolve_target_entities`, for all the entity managers), and the metadata driver of each entity manager decorated to map the entities of the bundle. See [override the entities](10-entities.md). |

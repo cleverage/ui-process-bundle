@@ -11,7 +11,7 @@ security:
     providers:
         process_user_provider:
             entity:
-                class: CleverAge\UiProcessBundle\Entity\User
+                class: CleverAge\UiProcessBundle\Entity\UserInterface
                 property: email
     firewalls:
         main:
@@ -79,7 +79,10 @@ Set the `cleverage_ui_process.security.configure_firewall` option to `false` (it
 parameter nor an environment variable): the bundle no longer adds any `security` configuration, neither the user provider nor the
 firewall. Configure them in your application, on the firewall and with the provider of your choice. The UI requires:
 
-- a user provider of the `CleverAge\UiProcessBundle\Entity\User` entity, by `email`;
+- a user provider of the users, by `email`: of the `CleverAge\UiProcessBundle\Entity\UserInterface` interface,
+  resolved to the configured class of the users (the `User` entity of the bundle, or your entity overriding it, see
+  [override the entities](10-entities.md)). A provider on `CleverAge\UiProcessBundle\Entity\User` (as in 3.x) only works
+  as long as the users are not overridden: the class of the bundle is then rejected when the users are loaded;
 - a firewall covering the UI routes, with a login form on the `cleverage_ui_process_login` route and the logout on the
   `cleverage_ui_process_logout` route;
 - the `cleverage_ui_process.security.http_process_execution_authenticator` authenticator on the firewall covering the
@@ -105,7 +108,7 @@ security:
     providers:
         process_user_provider:
             entity:
-                class: CleverAge\UiProcessBundle\Entity\User
+                class: CleverAge\UiProcessBundle\Entity\UserInterface
                 property: email
     firewalls:
         process:
@@ -149,7 +152,8 @@ application uses them, e.g. with a `role_hierarchy`.
 Users
 -----
 
-Users are stored in the `process_user` table (`CleverAge\UiProcessBundle\Entity\User`):
+Users are stored in the `process_user` table (`CleverAge\UiProcessBundle\Entity\User`, or the entity of your
+application overriding it, see [override the entities](10-entities.md)):
 
 | Field                   | Description                                                                                                  |
 |-------------------------|--------------------------------------------------------------------------------------------------------------|

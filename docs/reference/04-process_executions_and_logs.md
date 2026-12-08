@@ -280,7 +280,7 @@ doctrine:
                 connection: process_ui
                 mappings:
                     CleverAgeUiProcessBundle:
-                        type: attribute
+                        type: xml
                         is_bundle: true
 
 # config/packages/cleverage_ui_process.yaml
@@ -291,7 +291,10 @@ cleverage_ui_process:
 
 The entity manager is the `doctrine.orm.<name>_entity_manager` service. The `ProcessExecutionRepository` service of the
 bundle uses it too (reset by its name when it has been closed); the pages of the UI read the entities with the entity
-manager managing their class (the default one in this example). Each running process then opens one more connection to
+manager managing their class (the default one in this example). When the entities are
+[overridden](10-entities.md), map the overriding entities in this entity manager too, preferably from a directory of
+their own, so as not to map all the entities of your application there. An overriding entity not mapped in this
+entity manager makes the cache warmup fail. Each running process then opens one more connection to
 the database. The migrations of the bundle are still executed on the connection of Doctrine Migrations (the same
 database).
 

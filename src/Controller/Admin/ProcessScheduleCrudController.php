@@ -15,6 +15,7 @@ namespace CleverAge\UiProcessBundle\Controller\Admin;
 
 use CleverAge\ProcessBundle\Configuration\ProcessConfiguration;
 use CleverAge\UiProcessBundle\Admin\Field\EnumField;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessScheduleType;
 use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
 use CleverAge\UiProcessBundle\Form\Type\ProcessContextType;
@@ -74,7 +75,7 @@ class ProcessScheduleCrudController extends AbstractCrudController
 
     public static function getEntityFqcn(): string
     {
-        return ProcessSchedule::class;
+        return EntityClasses::current(ProcessSchedule::class);
     }
 
     #[\Override]

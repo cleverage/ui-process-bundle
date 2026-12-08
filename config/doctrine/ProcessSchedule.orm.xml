@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Mapped superclass, turned back into an entity when it is not overridden (cleverage_ui_process.entities option, see
+    OverridableEntitiesDriver). The table and column names are a contract of the bundle (shipped migrations): they must
+    not depend on the naming strategy of the application. The validation constraints are attributes of the class.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <mapped-superclass name="CleverAge\UiProcessBundle\Entity\ProcessSchedule" table="process_schedule"
+                       repository-class="CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository">
+        <id name="id" type="integer" column="id">
+            <generator strategy="AUTO"/>
+        </id>
+
+        <field name="process" type="string" column="process" length="255"/>
+        <field name="type" type="string" column="type" length="6" enum-type="CleverAge\UiProcessBundle\Entity\Enum\ProcessScheduleType"/>
+        <field name="expression" type="string" column="expression" length="255"/>
+        <field name="input" type="string" column="input" length="255" nullable="true"/>
+        <field name="context" type="json" column="context"/>
+        <field name="enabled" type="boolean" column="enabled">
+            <options>
+                <option name="default">1</option>
+            </options>
+        </field>
+    </mapped-superclass>
+</doctrine-mapping>

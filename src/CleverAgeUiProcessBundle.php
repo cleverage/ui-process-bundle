@@ -17,16 +17,22 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\EntitiesPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Entity\LogRecord;
+use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Entity\User;
+use CleverAge\UiProcessBundle\Entity\UserInterface;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use Monolog\Level;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
@@ -52,6 +58,20 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
         $container->addCompilerPass(new CsrfProtectionPass());
         $container->addCompilerPass(new UploadedFileSubscriberPass());
         $container->addCompilerPass(new MonologFilterLevelPass());
+        // Before the registration of the Doctrine event listeners (priority 0)
+        $container->addCompilerPass(new EntitiesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 10);
+    }
+
+    /**
+     * The configured classes of the entities, for the static getEntityFqcn() of the EasyAdmin CRUD controllers.
+     */
+    #[\Override]
+    public function boot(): void
+    {
+        $entityClasses = $this->container?->get('cleverage_ui_process.entity_classes');
+        if ($entityClasses instanceof EntityClasses) {
+            $entityClasses->register();
+        }
     }
 
     /**
@@ -90,6 +110,7 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
         $this->addDesignSection($rootNode);
         $this->addNotificationSection($rootNode);
         $this->addProcessExecutionSection($rootNode);
+        $this->addEntitiesSection($rootNode);
     }
 
     /**
@@ -152,6 +173,7 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
          *     design: array{logo_path: string},
          *     notification: array{enabled: bool, ...},
          *     process_execution: array{heartbeat_interval: int, stale_after: int, entity_manager: ?string},
+         *     entities: array<string, array{class: class-string}>,
          * } $config
          */
         // The default log levels depend on the kernel environment, unknown to the configuration tree
@@ -159,6 +181,7 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
         $config['logs']['database_level'] ??= $defaultLevel;
         $config['logs']['file_level'] ??= $defaultLevel;
         $this->validateLogLevels($config['logs'], $builder);
+        $this->configureEntities($builder, $config['entities']);
 
         $builder->getDefinition(UserCrudController::class)
             ->setArgument('$roles', array_combine($config['security']['roles'], $config['security']['roles']));
@@ -336,6 +359,189 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
         ;
     }
 
+    private function addEntitiesSection(ArrayNodeDefinition $node): void
+    {
+        $entities = $node
+            ->children()
+                ->arrayNode('entities')
+                    ->info('Classes of the entities: an entity of the application can override an entity of the bundle by extending it (see the "Override the entities" page of the reference).')
+                    ->addDefaultsIfNotSet()
+                    ->children();
+        foreach (EntityClasses::ENTITIES as $key => $entity) {
+            $bundleClass = $entity['class'];
+            $entities
+                ->arrayNode($key)->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('class')
+                            ->info(\sprintf('Class of the entity: %s, or an entity of the application extending it (its table, "%s", is kept).', $bundleClass, $entity['table']))
+                            ->defaultValue($bundleClass)
+                            ->cannotBeEmpty()
+                            ->validate()
+                                ->always(static fn (mixed $class): string => self::validateEntityClass($class, $bundleClass))
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end();
+        }
+    }
+
+    /**
+     * An overriding class must extend the class of the bundle, and be instantiable with the constructor arguments of
+     * the class of the bundle (number and types, by position): the bundle creates the process executions, log records and users itself. Checked when
+     * the container is compiled; its mapping is checked by the EntitiesCacheWarmer. Not an InvalidConfigurationException:
+     * the other exceptions are given the path of the option.
+     *
+     * @param class-string $bundleClass
+     */
+    private static function validateEntityClass(mixed $class, string $bundleClass): string
+    {
+        if (!\is_string($class) || !class_exists($class)) {
+            throw new \InvalidArgumentException(\sprintf('The class "%s" does not exist.', \is_string($class) ? $class : get_debug_type($class)));
+        }
+        $class = ltrim($class, '\\');
+        if ($class === $bundleClass) {
+            return $class;
+        }
+        if (!is_subclass_of($class, $bundleClass)) {
+            throw new \InvalidArgumentException(\sprintf('The class "%s" must extend "%s".', $class, $bundleClass));
+        }
+        $reflection = new \ReflectionClass($class);
+        if (!$reflection->isInstantiable()) {
+            throw new \InvalidArgumentException(\sprintf('The class "%s" must be instantiable (not abstract, public constructor).', $class));
+        }
+        $constructor = $reflection->getConstructor();
+        $bundleParameters = (new \ReflectionClass($bundleClass))->getConstructor()?->getParameters() ?? [];
+        $required = $constructor?->getNumberOfRequiredParameters() ?? 0;
+        if ($required > \count($bundleParameters)) {
+            throw new \InvalidArgumentException(\sprintf('The constructor of "%s" must not require more arguments than the one of "%s" (%d): the bundle creates the instances of the entity with them.', $class, $bundleClass, \count($bundleParameters)));
+        }
+        $parameters = $constructor?->getParameters() ?? [];
+        $last = end($parameters);
+        foreach ($bundleParameters as $position => $bundleParameter) {
+            // An argument beyond the parameters is ignored, unless the last one is variadic
+            $parameter = $parameters[$position] ?? (false !== $last && $last->isVariadic() ? $last : null);
+            if (null !== $parameter && !self::acceptsType($parameter->getType(), $bundleParameter->getType())) {
+                throw new \InvalidArgumentException(\sprintf('The argument #%d ($%s) of the constructor of "%s" must accept the type of the argument #%d ($%s) of the constructor of "%s" (%s): the bundle creates the instances of the entity with the arguments of the class of the bundle.', $position + 1, $parameter->getName(), $class, $position + 1, $bundleParameter->getName(), $bundleClass, $bundleParameter->getType() ?? 'mixed'));
+            }
+        }
+
+        return $class;
+    }
+
+    /**
+     * Whether a parameter of the given type accepts every value of the given type of the class of the bundle. A subclass
+     * of an entity of the bundle is accepted for this entity: the bundle passes its configured class, checked once all
+     * the classes are known (see validateEntityConstructors()).
+     */
+    private static function acceptsType(?\ReflectionType $type, ?\ReflectionType $bundleType): bool
+    {
+        if (!$type instanceof \ReflectionType) {
+            return true;
+        }
+        $alternatives = self::getTypeAlternatives($type);
+        if (\in_array(['mixed'], $alternatives, true)) {
+            return true;
+        }
+        if (!$bundleType instanceof \ReflectionType) {
+            return false;
+        }
+        foreach (self::getTypeAlternatives($bundleType) as [$bundleName]) {
+            $isClass = class_exists($bundleName) || interface_exists($bundleName);
+            $isEntity = \in_array($bundleName, array_column(EntityClasses::ENTITIES, 'class'), true);
+            $accepts = static fn (string $name): bool => $name === $bundleName
+                || ('iterable' === $name && 'array' === $bundleName)
+                || ($isClass && ('object' === $name || is_a($bundleName, $name, true)))
+                || ($isEntity && is_subclass_of($name, $bundleName));
+            // An intersection type accepts the value when each of its types does
+            if (!array_any($alternatives, static fn (array $names): bool => array_all($names, $accepts))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return list<list<string>> the types of a union, each one as the list of the types of an intersection, "null"
+     *                            included when the type is nullable
+     */
+    private static function getTypeAlternatives(\ReflectionType $type): array
+    {
+        $alternatives = [];
+        foreach ($type instanceof \ReflectionUnionType ? $type->getTypes() : [$type] as $subType) {
+            $alternatives[] = $subType instanceof \ReflectionIntersectionType
+                ? array_values(array_map(static fn (\ReflectionNamedType $part): string => $part->getName(), $subType->getTypes()))
+                : [$subType instanceof \ReflectionNamedType ? $subType->getName() : (string) $subType];
+        }
+        if ($type->allowsNull() && !\in_array(['null'], $alternatives, true) && !\in_array(['mixed'], $alternatives, true)) {
+            $alternatives[] = ['null'];
+        }
+
+        return $alternatives;
+    }
+
+    /**
+     * A constructor parameter typed with a subclass of an entity of the bundle (accepted by validateEntityClass()) must
+     * accept the configured class of this entity: the one the bundle passes (e.g. the process execution of a log record).
+     *
+     * @param array<class-string, class-string> $classes the configured class, by class of the bundle
+     */
+    private function validateEntityConstructors(array $classes): void
+    {
+        $keys = array_combine(array_column(EntityClasses::ENTITIES, 'class'), array_keys(EntityClasses::ENTITIES));
+        foreach ($classes as $bundleClass => $class) {
+            if ($class === $bundleClass) {
+                continue;
+            }
+            $parameters = (new \ReflectionClass($class))->getConstructor()?->getParameters() ?? [];
+            $last = end($parameters);
+            foreach ((new \ReflectionClass($bundleClass))->getConstructor()?->getParameters() ?? [] as $position => $bundleParameter) {
+                $bundleType = $bundleParameter->getType();
+                $parameter = $parameters[$position] ?? (false !== $last && $last->isVariadic() ? $last : null);
+                if (!$bundleType instanceof \ReflectionNamedType || !isset($classes[$bundleType->getName()]) || !$parameter instanceof \ReflectionParameter) {
+                    continue;
+                }
+                $configured = $classes[$bundleType->getName()];
+                $type = $parameter->getType();
+                $accepted = !$type instanceof \ReflectionType || array_any(
+                    self::getTypeAlternatives($type),
+                    static fn (array $names): bool => array_all($names, static fn (string $name): bool => 'mixed' === $name || 'object' === $name || is_a($configured, $name, true)),
+                );
+                if (!$accepted) {
+                    throw new InvalidConfigurationException(\sprintf('Invalid configuration for path "%s.entities.%s.class": the argument #%d ($%s) of the constructor of "%s" (%s) must accept the configured class of "%s" (option "%s.entities.%s.class"), "%s": the bundle creates the instances of the entity with it.', $this->extensionAlias, $keys[$bundleClass], $position + 1, $parameter->getName(), $class, (string) $type, $bundleType->getName(), $this->extensionAlias, $keys[$bundleType->getName()], $configured));
+                }
+            }
+        }
+    }
+
+    /**
+     * The configured classes of the entities, given to the services creating or querying them.
+     *
+     * @param array<string, array{class: class-string}> $entities
+     */
+    private function configureEntities(ContainerBuilder $container, array $entities): void
+    {
+        $classes = [];
+        foreach (EntityClasses::ENTITIES as $key => $entity) {
+            $classes[$entity['class']] = $entities[$key]['class'];
+        }
+        $this->validateEntityConstructors($classes);
+        $container->setParameter(EntitiesPass::PARAMETER, $classes);
+        $container->getDefinition('cleverage_ui_process.entity_classes')->replaceArgument(0, $classes);
+        $container->getDefinition('cleverage_ui_process.cache_warmer.entities')->replaceArgument(1, $classes);
+
+        $container->getDefinition('cleverage_ui_process.event_subscriber.process')
+            ->setArgument('$processExecutionClass', $classes[ProcessExecution::class]);
+        $container->getDefinition('cleverage_ui_process.monolog_handler.doctrine_process')
+            ->addMethodCall('setLogRecordClass', [$classes[LogRecord::class]]);
+        $container->getDefinition('cleverage_ui_process.command.user_create')
+            ->setArgument('$userClass', $classes[User::class]);
+        $container->getDefinition('cleverage_ui_process.security.http_process_execution_authenticator')
+            ->setArgument('$userClass', $classes[User::class]);
+        $container->getDefinition(UserCrudController::class)
+            ->setArgument('$userClass', $classes[User::class]);
+    }
+
     /**
      * The process executions, their logs and their heartbeat are written with the given entity manager, instead of the
      * default one, shared with the process tasks.
@@ -472,7 +678,8 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
                 'providers' => [
                     'process_user_provider' => [
                         'entity' => [
-                            'class' => User::class,
+                            // Resolved to the configured class of the user (resolve_target_entities)
+                            'class' => UserInterface::class,
                             'property' => 'email',
                         ],
                     ],

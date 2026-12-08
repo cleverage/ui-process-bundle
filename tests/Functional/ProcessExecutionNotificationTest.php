@@ -20,6 +20,8 @@ use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
@@ -62,6 +64,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(NotificationTrigger::class)]
 #[UsesClass(ProcessExecutionNotification::class)]
 #[UsesClass(ProcessExecutionStopChecker::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class ProcessExecutionNotificationTest extends FunctionalTestCase
 {
     public function testNotificationEnabledByTheProcess(): void

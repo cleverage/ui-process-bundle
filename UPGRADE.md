@@ -197,6 +197,31 @@ The "generateToken" action of the users (edit page) is now a POST form with a CS
 the route `/process/user/{id}/generate-token` only accepts POST requests with a valid `csrfToken` query parameter
 (`403` otherwise). Generate the API tokens from the button of the user edit page; the direct GET URL answers `405`.
 
+### Mapping of the entities in XML
+
+The entities of the bundle are now mapped in XML (`config/doctrine/` of the bundle) instead of attributes, so that they
+can be overridden (see [override the entities](docs/reference/10-entities.md)). Nothing changes for an application
+relying on `auto_mapping`, nor for the tables. An entity manager mapping the bundle explicitly with `type: attribute`
+(e.g. the one of `process_execution.entity_manager`) must use `type: xml`, or omit `type` (detected from
+`is_bundle: true`):
+
+```yaml
+# config/packages/doctrine.yaml
+doctrine:
+    orm:
+        entity_managers:
+            process_ui:
+                mappings:
+                    CleverAgeUiProcessBundle:
+                        type: xml # Was: attribute
+                        is_bundle: true
+```
+
+With `security.configure_firewall: false`, a user provider of your application on
+`CleverAge\UiProcessBundle\Entity\User` keeps working, until the users are overridden (see [users &
+security](docs/reference/03-users_and_security.md)): use `CleverAge\UiProcessBundle\Entity\UserInterface`, as the
+bundle does.
+
 ### `BIGINT` id of the log records
 
 The migration `Version20261207120000` changes `log_record.id` from `INT` to `BIGINT` (and the sequence of the column on

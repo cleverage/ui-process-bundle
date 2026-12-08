@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
+use CleverAge\UiProcessBundle\CacheWarmer\EntitiesCacheWarmer;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 
 return static function (ContainerConfigurator $container): void {
@@ -26,4 +27,12 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.cache_warmer');
 
     $services->alias(LaunchFormsCacheWarmer::class, 'cleverage_ui_process.cache_warmer.launch_forms');
+
+    $services->set('cleverage_ui_process.cache_warmer.entities', EntitiesCacheWarmer::class)
+        ->private()
+        ->args([
+            service('doctrine'),
+            [], // The configured classes: set by the extension (entities)
+        ])
+        ->tag('kernel.cache_warmer');
 };

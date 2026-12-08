@@ -14,12 +14,17 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Tests\Functional;
 
 use CleverAge\ProcessBundle\Manager\ProcessManager;
+use CleverAge\UiProcessBundle\CacheWarmer\EntitiesCacheWarmer;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\EntitiesPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\EventListener\OverriddenEntityListener;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
@@ -32,6 +37,8 @@ use CleverAge\UiProcessBundle\Notifier\ProcessExecutionNotification;
 use CleverAge\UiProcessBundle\Notifier\ProcessExecutionNotifier;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
 use CleverAge\UiProcessBundle\StopChecker\ProcessExecutionStopChecker;
+use CleverAge\UiProcessBundle\Tests\App\Entity\ProcessExecution as TestProcessExecution;
+use CleverAge\UiProcessBundle\Tests\App\TestKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 
@@ -57,6 +64,11 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(NotificationTrigger::class)]
 #[UsesClass(ProcessExecutionNotification::class)]
 #[UsesClass(ProcessExecutionStopChecker::class)]
+#[UsesClass(EntitiesCacheWarmer::class)]
+#[UsesClass(EntitiesPass::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverriddenEntityListener::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class ProcessExecutionEntityManagerTest extends FunctionalTestCase
 {
     public function testProcessExecutionWrittenWithTheEntityManager(): void
@@ -74,5 +86,24 @@ class ProcessExecutionEntityManagerTest extends FunctionalTestCase
         $repository = static::getContainer()->get('cleverage_ui_process.repository.process_execution');
         $managerName = new \ReflectionProperty(ProcessExecutionRepository::class, 'managerName');
         self::assertSame('default', $managerName->getValue($repository));
+    }
+
+    /**
+     * With the entities overridden by the ones of the test application, mapped in this entity manager.
+     */
+    public function testOverriddenProcessExecutionWrittenWithTheEntityManager(): void
+    {
+        $this->createTestClient(TestKernel::overrideEntities(['cleverage_ui_process' => ['process_execution' => ['entity_manager' => 'default']]]));
+        /** @var ProcessManager $processManager */
+        $processManager = static::getContainer()->get('cleverage_process.manager.process');
+        $processManager->execute('test.process');
+
+        /** @var ProcessExecutionRepository $repository */
+        $repository = static::getContainer()->get('cleverage_ui_process.repository.process_execution');
+        $this->getEntityManager()->clear();
+        $executions = $repository->findAll();
+        self::assertCount(1, $executions);
+        self::assertInstanceOf(TestProcessExecution::class, $executions[0]);
+        self::assertSame('finish', $executions[0]->status->value);
     }
 }

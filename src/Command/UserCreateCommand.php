@@ -39,10 +39,14 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 )]
 class UserCreateCommand extends Command
 {
+    /**
+     * @param class-string<User> $userClass the configured class of the users
+     */
     public function __construct(
         private readonly ValidatorInterface $validator,
         private readonly UserPasswordHasherInterface $passwordEncoder,
         private readonly EntityManagerInterface $em,
+        private readonly string $userClass = User::class,
     ) {
         parent::__construct();
     }
@@ -79,7 +83,7 @@ class UserCreateCommand extends Command
          * @var string $username
          * @var string $password
          */
-        $user = new User();
+        $user = new $this->userClass();
         $user->setEmail($username);
         $user->setRoles(['ROLE_USER', 'ROLE_ADMIN']);
         $user->setPassword($this->passwordEncoder->hashPassword($user, $password));

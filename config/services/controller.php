@@ -43,6 +43,8 @@ return static function (ContainerConfigurator $container): void {
         ->call('setContainer', [service(ContainerInterface::class)])
         ->tag('controller.service_arguments')
         ->tag('ea.crud_controller')
+        // The configured classes of the entities, for the static getEntityFqcn()
+        ->configurator([service('cleverage_ui_process.entity_classes'), 'register'])
         ->tag('container.service_subscriber');
 
     $services->set(LaunchAction::class)
@@ -96,6 +98,8 @@ return static function (ContainerConfigurator $container): void {
         ->tag('controller.service_arguments')
         ->tag('ea.admin_route_controller')
         ->tag('ea.crud_controller')
+        // The configured classes of the entities, for the static getEntityFqcn()
+        ->configurator([service('cleverage_ui_process.entity_classes'), 'register'])
         ->tag('container.service_subscriber');
 
     $services->set(ProcessScheduleCrudController::class)
@@ -106,6 +110,8 @@ return static function (ContainerConfigurator $container): void {
         ->call('setContainer', [service(ContainerInterface::class)])
         ->tag('controller.service_arguments')
         ->tag('ea.crud_controller')
+        // The configured classes of the entities, for the static getEntityFqcn()
+        ->configurator([service('cleverage_ui_process.entity_classes'), 'register'])
         ->tag('container.service_subscriber');
 
     $services->set(LoginController::class)
@@ -139,6 +145,8 @@ return static function (ContainerConfigurator $container): void {
         ->tag('controller.service_arguments')
         ->tag('ea.admin_route_controller')
         ->tag('ea.crud_controller')
+        // The configured classes of the entities, for the static getEntityFqcn()
+        ->configurator([service('cleverage_ui_process.entity_classes'), 'register'])
         ->tag('container.service_subscriber');
 
     $services->set(ProcessExecuteController::class)
