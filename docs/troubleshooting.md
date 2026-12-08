@@ -48,13 +48,6 @@ be marked as failed.
 
 See [not responding executions](reference/04-process_executions_and_logs.md#not-responding-executions).
 
-## Cannot unset readonly property ... from scope Proxies\__CG__\...
-
-The entities of the bundle have readonly properties, not supported by the legacy proxies of Doctrine ORM 2. With
-ORM 2, enable the lazy ghost objects (`doctrine.orm.enable_lazy_ghost_objects: true`, see
-[database](index.md#database)) or upgrade to Doctrine ORM 3. Since the bundle checks this setting when the container
-is compiled, this error is replaced by an explicit message.
-
 ## PHP Fatal error: Allowed memory size of xxx bytes exhausted
 
 When the `store_in_database` option is enabled with a low `database_level`, the process may generate many
@@ -63,7 +56,8 @@ large context (e.g. the output of an aggregator: with 100 000 lines, more than 1
 prod environment does not exceed the limit). So, you can:
 - Set `doctrine.dbal.profiling_collect_backtrace: false`
 - Increase `memory_limit` in php.ini
-- Set `clever_age_ui_process.logs.store_in_database: false` or raise `clever_age_ui_process.logs.database_level`
+- Set the `cleverage_ui_process.logs.store_in_database` option to `false` or raise the
+  `cleverage_ui_process.logs.database_level` option
 - Use `--no-debug` flag for `cleverage:process:execute`
 
 See [process executions & logs](reference/04-process_executions_and_logs.md).

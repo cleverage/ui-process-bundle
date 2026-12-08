@@ -13,28 +13,33 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Entity;
 
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\LogRecord;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
 use CleverAge\UiProcessBundle\Entity\User;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\DefaultNamingStrategy;
-use Doctrine\ORM\Mapping\Driver\AttributeDriver;
+use Doctrine\ORM\Mapping\Driver\SimplifiedXmlDriver;
 use Doctrine\ORM\Mapping\NamingStrategy;
 use Doctrine\ORM\Mapping\UnderscoreNamingStrategy;
 use Doctrine\Persistence\Mapping\RuntimeReflectionService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The tables and columns are created by the Doctrine migrations of the bundle: the mapping must not depend on the
- * naming strategy of the application.
+ * The tables and columns are created by the Doctrine migrations of the bundle: the mapping (config/doctrine/) must
+ * not depend on the naming strategy of the application.
  */
 #[CoversClass(LogRecord::class)]
 #[CoversClass(ProcessExecution::class)]
 #[CoversClass(ProcessSchedule::class)]
 #[CoversClass(User::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
+#[UsesClass(EntityClasses::class)]
 class MappingTest extends TestCase
 {
     /**
@@ -118,10 +123,25 @@ class MappingTest extends TestCase
         self::assertSame('process_execution_id', $this->loadMetadata(LogRecord::class, $namingStrategy)->getSingleAssociationJoinColumnName('processExecution'));
     }
 
+    /**
+     * Mapped superclasses, turned back into entities when they are not overridden (OverridableEntitiesDriver).
+     */
+    public function testTheClassesOfTheBundleAreMappedSuperclasses(): void
+    {
+        foreach (EntityClasses::ENTITIES as $entity) {
+            $metadata = new ClassMetadata($entity['class']);
+            $metadata->initializeReflection(new RuntimeReflectionService());
+            $this->createXmlDriver()->loadMetadataForClass($entity['class'], $metadata);
+            self::assertTrue($metadata->isMappedSuperclass, $entity['class']);
+            self::assertSame($entity['table'], $metadata->getTableName());
+
+            self::assertFalse($this->loadMetadata($entity['class'], new DefaultNamingStrategy())->isMappedSuperclass, $entity['class']);
+        }
+    }
+
     private static function createUnderscoreNamingStrategy(int $case): UnderscoreNamingStrategy
     {
-        // Doctrine ORM 2: not number aware by default (deprecated); ORM 3: always number aware, single argument
-        return (new \ReflectionClass(UnderscoreNamingStrategy::class))->newInstance($case, true);
+        return new UnderscoreNamingStrategy($case);
     }
 
     /**
@@ -133,8 +153,17 @@ class MappingTest extends TestCase
     {
         $metadata = new ClassMetadata($class, $namingStrategy);
         $metadata->initializeReflection(new RuntimeReflectionService());
-        (new AttributeDriver([\dirname(__DIR__, 2).'/src/Entity'], true))->loadMetadataForClass($class, $metadata);
+        $classes = [];
+        foreach (EntityClasses::ENTITIES as $entity) {
+            $classes[$entity['class']] = $entity['class'];
+        }
+        (new OverridableEntitiesDriver($this->createXmlDriver(), $classes))->loadMetadataForClass($class, $metadata);
 
         return $metadata;
+    }
+
+    private function createXmlDriver(): SimplifiedXmlDriver
+    {
+        return new SimplifiedXmlDriver([\dirname(__DIR__, 2).'/config/doctrine' => 'CleverAge\UiProcessBundle\Entity']);
     }
 }

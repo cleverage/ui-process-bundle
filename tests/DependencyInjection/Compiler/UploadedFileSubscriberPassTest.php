@@ -42,7 +42,7 @@ class UploadedFileSubscriberPassTest extends TestCase
     }
 
     /**
-     * Before Symfony 6.4.34 / 7.4.6 / 8.0.6, the listener has no "failure transports by name" argument.
+     * Before Symfony 7.4.6 / 8.0.6, the listener has no "failure transports by name" argument.
      */
     public function testWithoutFailureTransportsByName(): void
     {

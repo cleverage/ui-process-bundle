@@ -6,7 +6,7 @@ form validates the file extension and the delimiter before the process is queued
 
 ```yaml
 # config/packages/process/app.import_csv.yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.import_csv:
             description: 'Import an uploaded CSV file'

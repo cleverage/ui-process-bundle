@@ -13,10 +13,12 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Repository;
 
-use CleverAge\UiProcessBundle\Entity\LogRecord;
+use CleverAge\UiProcessBundle\Entity\LogRecordInterface;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
+use CleverAge\UiProcessBundle\Entity\ProcessExecutionInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -27,8 +29,6 @@ use Doctrine\Persistence\ManagerRegistry;
  * @method ProcessExecution|null findOneBy(mixed[] $criteria, string[] $orderBy = null)
  * @method ProcessExecution[]    findAll()
  * @method ProcessExecution[]    findBy(mixed[] $criteria, string[] $orderBy = null, $limit = null, $offset = null)
- *
- * @final since 3.3
  */
 class ProcessExecutionRepository extends EntityRepository
 {
@@ -41,7 +41,10 @@ class ProcessExecutionRepository extends EntityRepository
         private readonly ?ManagerRegistry $registry = null,
         private readonly ?string $managerName = null,
     ) {
-        parent::__construct($em, $em->getClassMetadata(ProcessExecution::class));
+        // The configured class of the process executions (resolve_target_entities)
+        /** @var ClassMetadata<ProcessExecution> $metadata */
+        $metadata = $em->getClassMetadata(ProcessExecutionInterface::class);
+        parent::__construct($em, $metadata);
     }
 
     public function save(ProcessExecution $processExecution): void
@@ -112,7 +115,7 @@ class ProcessExecutionRepository extends EntityRepository
         // for each row of the executions list
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('lr.id')
-            ->from(LogRecord::class, 'lr')
+            ->from(LogRecordInterface::class, 'lr')
             ->where('lr.processExecution = :processExecution')
             ->setParameter('processExecution', $processExecution->getId())
             ->setMaxResults(1);

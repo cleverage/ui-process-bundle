@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Functional;
 
+use CleverAge\UiProcessBundle\CacheWarmer\EntitiesCacheWarmer;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
 use CleverAge\UiProcessBundle\Controller\Admin\LogRecordCrudController;
@@ -21,13 +22,13 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
 use CleverAge\UiProcessBundle\Controller\ProcessExecuteController;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\EntitiesPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
@@ -47,7 +48,6 @@ use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use CleverAge\UiProcessBundle\Notifier\ProcessExecutionNotifier;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionRequestRateLimiter;
 use CleverAge\UiProcessBundle\Security\PeekableHttpProcessExecutionRequestRateLimiter;
@@ -74,12 +74,11 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(MonologFilterLevelPass::class)]
 #[CoversClass(HttpProcessExecutionAuthenticator::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
 #[UsesClass(LaunchFormOptionsResolver::class)]
 #[UsesClass(ProcessContextType::class)]
 #[UsesClass(LaunchType::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(HttpProcessExecutionRequestRateLimiter::class)]
 #[UsesClass(PeekableHttpProcessExecutionRequestRateLimiter::class)]
@@ -88,9 +87,6 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(ProcessExecutionCrudController::class)]
 #[UsesClass(ProcessScheduleCrudController::class)]
 #[UsesClass(UserCrudController::class)]
-#[UsesClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(Configuration::class)]
 #[UsesClass(ProcessExecution::class)]
 #[UsesClass(User::class)]
 #[UsesClass(ProcessEventSubscriber::class)]
@@ -111,9 +107,13 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(NotificationTrigger::class)]
 #[UsesClass(ProcessExecutionNotifier::class)]
 #[UsesClass(ProcessExecutionStopChecker::class)]
+#[UsesClass(EntitiesCacheWarmer::class)]
+#[UsesClass(EntitiesPass::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class HttpProcessExecuteTest extends FunctionalTestCase
 {
-    private const TOKEN = 'api-token';
+    private const string TOKEN = 'api-token';
 
     protected function setUp(): void
     {
@@ -259,10 +259,7 @@ class HttpProcessExecuteTest extends FunctionalTestCase
     public function testTokenGeneratedInTheUi(): void
     {
         $admin = $this->login(['ROLE_ADMIN']);
-        $this->client->request('GET', '/process/user/'.$admin->getId().'/generate-token');
-        self::assertResponseRedirects();
-        $crawler = $this->client->followRedirect();
-        $token = $this->getGeneratedToken($crawler->filter('.alert-success')->text());
+        $token = $this->generateTokenInTheUi($admin);
         $this->getEntityManager()->clear();
         $user = $this->getEntityManager()->find(User::class, $admin->getId());
         self::assertInstanceOf(User::class, $user);

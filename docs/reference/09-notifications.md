@@ -31,7 +31,7 @@ framework:
             - { email: 'ops@example.com' }
 ```
 
-Enabling `clever_age_ui_process.notification.enabled` without `symfony/notifier` installed raises an error when
+Enabling the `cleverage_ui_process.notification.enabled` option without `symfony/notifier` installed raises an error when
 the container is built. If `symfony/notifier` is installed but the notifier is not enabled (`framework.notifier`),
 nothing is sent and a warning is logged.
 
@@ -43,14 +43,14 @@ The notifications are disabled by default. They are configured for every process
 `notification` key of its options (next to the [`ui` options](02-process_ui_options.md)):
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     notification:
         enabled: true
         statuses: [failed, finish_with_report] # default
 
 # config/packages/process/app.daily_import.yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.daily_import:
             options:

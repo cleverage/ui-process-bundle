@@ -15,13 +15,12 @@ namespace CleverAge\UiProcessBundle\Tests\Repository;
 
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\LogRecord;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
@@ -30,7 +29,6 @@ use CleverAge\UiProcessBundle\Form\Type\LaunchType;
 use CleverAge\UiProcessBundle\Form\Type\ProcessContextType;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use CleverAge\UiProcessBundle\Tests\App\DatabaseSchema;
 use CleverAge\UiProcessBundle\Tests\App\TestKernel;
 use Doctrine\DBAL\Types\Types;
@@ -43,22 +41,20 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 #[CoversClass(ProcessExecutionRepository::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
 #[UsesClass(ProcessConfigurationsManager::class)]
 #[UsesClass(LaunchFormOptionsResolver::class)]
 #[UsesClass(ProcessContextType::class)]
 #[UsesClass(LaunchType::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
-#[UsesClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(Configuration::class)]
 #[UsesClass(ProcessEventSubscriber::class)]
 #[UsesClass(LogRecord::class)]
 #[UsesClass(ProcessExecution::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class ProcessExecutionRepositoryTest extends KernelTestCase
 {
     private EntityManagerInterface $entityManager;

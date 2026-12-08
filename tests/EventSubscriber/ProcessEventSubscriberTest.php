@@ -268,7 +268,6 @@ class ProcessEventSubscriberTest extends TestCase
         $processExecutionManager = new ProcessExecutionManager($this->createRepositoryStub());
         $processExecutionManager->setCurrentProcessExecution(new ProcessExecution('test.process', 'test.log'));
 
-        // doctrine/orm 2: no native return types, a mock would return null
         $unitOfWork = $this->createStub(UnitOfWork::class);
         $unitOfWork->method('getScheduledEntityInsertions')->willReturn([]);
         $unitOfWork->method('getScheduledEntityDeletions')->willReturn([]);

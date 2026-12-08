@@ -27,12 +27,12 @@ final readonly class UploadedFileManager
     /**
      * Maximum length of a file name, in bytes, on most file systems (e.g. ext4, XFS).
      */
-    public const MAX_FILENAME_LENGTH = 255;
+    public const int MAX_FILENAME_LENGTH = 255;
 
     /**
      * Maximum length of the extension kept from the client file name.
      */
-    private const MAX_EXTENSION_LENGTH = 16;
+    private const int MAX_EXTENSION_LENGTH = 16;
 
     public function __construct(
         private string $uploadDirectory,

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Functional;
 
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
 use CleverAge\UiProcessBundle\Tests\App\DatabaseSchema;
@@ -33,7 +34,17 @@ abstract class FunctionalTestCase extends WebTestCase
 
     protected function setUp(): void
     {
-        $this->createTestClient();
+        $this->createTestClient($this->getTestClientConfig());
+    }
+
+    /**
+     * Additional configuration of the test application created for each test, by extension alias.
+     *
+     * @return array<string, array<mixed>>
+     */
+    protected function getTestClientConfig(): array
+    {
+        return [];
     }
 
     /**
@@ -76,7 +87,11 @@ abstract class FunctionalTestCase extends WebTestCase
      */
     protected function createUser(string $email = 'user@example.com', array $roles = [], string $password = 'password'): User
     {
-        $user = new User();
+        /** @var EntityClasses $entityClasses */
+        $entityClasses = static::getContainer()->get('cleverage_ui_process.entity_classes');
+        // The configured class: the bundle one, or the overriding one of the test application (TestKernel::OVERRIDE_ENTITIES)
+        $class = $entityClasses->get(User::class);
+        $user = new $class();
         $user->setEmail($email);
         $user->setRoles($roles);
         $user->setPassword($password);
@@ -116,6 +131,30 @@ abstract class FunctionalTestCase extends WebTestCase
     }
 
     /**
+     * Submits the "generateToken" action of the edit page of the user (POST form with a CSRF token), returns the new
+     * API token displayed in the flash message.
+     */
+    protected function generateTokenInTheUi(User $user): string
+    {
+        $crawler = $this->client->request('GET', '/process/user/'.$user->getId().'/edit');
+        $action = $crawler->filter('form[action*="generate-token"][method="POST"]');
+        self::assertCount(1, $action);
+        // Submitted after a confirmation
+        $confirmation = $crawler->filter('form[action*="generate-token"][data-action-confirmation="true"], form[action*="generate-token"] [data-action-confirmation="true"]');
+        self::assertCount(1, $confirmation);
+        self::assertSame('The current API token of this user will no longer work.', $confirmation->attr('data-action-confirmation-message'));
+        $this->client->request('POST', (string) $action->attr('action'));
+        self::assertResponseRedirects();
+        $location = (string) $this->client->getResponse()->headers->get('Location');
+        self::assertStringContainsString('/process/user/'.$user->getId().'/edit', $location);
+        // The CSRF token is not kept in the URL of the edit page (history, links of the page)
+        self::assertStringNotContainsString('csrfToken', $location);
+        $crawler = $this->client->followRedirect();
+
+        return $this->getGeneratedToken($crawler->filter('.alert-success')->text());
+    }
+
+    /**
      * Token displayed in the flash message of the "generateToken" action.
      */
     protected function getGeneratedToken(string $flashMessage): string
@@ -125,27 +164,5 @@ abstract class FunctionalTestCase extends WebTestCase
         }
 
         return $matches[1];
-    }
-
-    /**
-     * The user deprecations triggered by the callback.
-     *
-     * @return list<string>
-     */
-    protected function collectDeprecations(\Closure $callback): array
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
     }
 }

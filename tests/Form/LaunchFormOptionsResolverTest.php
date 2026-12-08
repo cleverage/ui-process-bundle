@@ -31,7 +31,6 @@ use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
-use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
@@ -50,9 +49,8 @@ class LaunchFormOptionsResolverTest extends TestCase
 {
     public function testDefaultLaunchForm(): void
     {
-        [$form, $deprecations] = $this->resolveLaunchForm([]);
+        $form = $this->resolveLaunchForm([]);
 
-        self::assertSame([], $deprecations);
         self::assertSame(
             [
                 'input' => ['type' => TextType::class, 'options' => [], 'default' => null],
@@ -65,40 +63,10 @@ class LaunchFormOptionsResolverTest extends TestCase
         );
     }
 
-    public function testDeprecatedOptionsAreFolded(): void
-    {
-        [$form, $deprecations] = $this->resolveLaunchForm([
-            'entrypoint_type' => 'file',
-            'ui_launch_mode' => 'form',
-            'constraints' => [['NotBlank' => null], ['Length' => ['max' => 10]]],
-            'default' => [
-                'input' => 'data.csv',
-                'context' => [['key' => 'foo', 'value' => 'bar']],
-            ],
-        ]);
-
-        self::assertSame(
-            [
-                self::deprecation('entrypoint_type', 'form.input.type'),
-                self::deprecation('constraints', 'form.constraints'),
-                self::deprecation('default', 'form.input.default" and "form.context.<key>.default'),
-            ],
-            $deprecations
-        );
-        self::assertSame(['type' => FileType::class, 'options' => [], 'default' => null], $form['input']);
-        self::assertSame([], $form['context']);
-        self::assertTrue($form['allow_extra_context']);
-        self::assertCount(2, $form['constraints']);
-        self::assertInstanceOf(NotBlank::class, $form['constraints'][0]);
-        self::assertInstanceOf(Length::class, $form['constraints'][1]);
-        self::assertSame(['input' => null, 'context' => ['foo' => 'bar']], $form['data']);
-    }
-
     public function testFormInput(): void
     {
-        [$form, $deprecations] = $this->resolveLaunchForm(['form' => ['input' => ['type' => FileType::class, 'options' => ['label' => 'CSV file']]]]);
+        $form = $this->resolveLaunchForm(['form' => ['input' => ['type' => FileType::class, 'options' => ['label' => 'CSV file']]]]);
 
-        self::assertSame([], $deprecations);
         self::assertSame(['type' => FileType::class, 'options' => ['label' => 'CSV file'], 'default' => null], $form['input']);
     }
 
@@ -110,7 +78,7 @@ class LaunchFormOptionsResolverTest extends TestCase
     #[TestWith(['\\'.TextType::class, TextType::class])]
     public function testFormTypeClass(string $type, string $class): void
     {
-        [$form] = $this->resolveLaunchForm(['form' => ['input' => ['type' => $type], 'context' => ['foo' => ['type' => $type]]]]);
+        $form = $this->resolveLaunchForm(['form' => ['input' => ['type' => $type], 'context' => ['foo' => ['type' => $type]]]]);
 
         self::assertSame($class, $form['input']['type']);
         self::assertSame($class, $form['context']['foo']['type']);
@@ -141,7 +109,7 @@ class LaunchFormOptionsResolverTest extends TestCase
     public function testFieldConstraints(): void
     {
         $constraints = [['NotBlank' => null], ['Length' => ['max' => 10]]];
-        [$form] = $this->resolveLaunchForm(['form' => [
+        $form = $this->resolveLaunchForm(['form' => [
             'input' => ['options' => ['constraints' => $constraints]],
             'context' => ['foo' => ['options' => ['constraints' => $constraints]]],
         ]]);
@@ -161,7 +129,7 @@ class LaunchFormOptionsResolverTest extends TestCase
      */
     public function testFieldConstraintClass(): void
     {
-        [$form] = $this->resolveLaunchForm(['form' => ['context' => ['count' => ['options' => ['constraints' => [
+        $form = $this->resolveLaunchForm(['form' => ['context' => ['count' => ['options' => ['constraints' => [
             [Even::class => null],
             [Even::class => ['message' => 'Odd value.']],
         ]]]]]]);
@@ -194,7 +162,7 @@ class LaunchFormOptionsResolverTest extends TestCase
 
     public function testContextFieldWithoutSpec(): void
     {
-        [$form] = $this->resolveLaunchForm(['form' => ['context' => ['comment' => null]]]);
+        $form = $this->resolveLaunchForm(['form' => ['context' => ['comment' => null]]]);
 
         self::assertSame(['comment' => ['type' => TextType::class, 'options' => [], 'default' => null]], $form['context']);
     }
@@ -244,7 +212,7 @@ class LaunchFormOptionsResolverTest extends TestCase
     #[TestWith(['A'])]
     public function testValidContextKey(string $key): void
     {
-        [$form] = $this->resolveLaunchForm(['form' => ['context' => [$key => null]]]);
+        $form = $this->resolveLaunchForm(['form' => ['context' => [$key => null]]]);
 
         self::assertSame([$key], array_keys($form['context']));
     }
@@ -331,7 +299,7 @@ class LaunchFormOptionsResolverTest extends TestCase
     #[DataProvider('provideValidEnumDefaults')]
     public function testValidEnumDefault(mixed $default, bool $multiple): void
     {
-        [$form] = $this->resolveLaunchForm(['form' => ['context' => ['delimiter' => [
+        $form = $this->resolveLaunchForm(['form' => ['context' => ['delimiter' => [
             'type' => EnumType::class,
             'default' => $default,
             'options' => ['class' => StringBackedEnum::class, 'multiple' => $multiple],
@@ -378,186 +346,20 @@ class LaunchFormOptionsResolverTest extends TestCase
 
     public function testFormConstraints(): void
     {
-        [$form, $deprecations] = $this->resolveLaunchForm(['form' => ['constraints' => [['NotBlank' => null]]]]);
+        $form = $this->resolveLaunchForm(['form' => ['constraints' => [['NotBlank' => null]]]]);
 
-        self::assertSame([], $deprecations);
         self::assertCount(1, $form['constraints']);
         self::assertInstanceOf(NotBlank::class, $form['constraints'][0]);
-    }
-
-    public function testDeprecatedConstraintsAreEffective(): void
-    {
-        [$form, $deprecations] = $this->resolveLaunchForm(['constraints' => [['NotBlank' => null]]]);
-
-        self::assertSame([self::deprecation('constraints', 'form.constraints')], $deprecations);
-        self::assertCount(1, $form['constraints']);
-        self::assertInstanceOf(NotBlank::class, $form['constraints'][0]);
-    }
-
-    public function testConstraintsConflict(): void
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessage('The "constraints" and "form.constraints" UI options of the process "test.process" cannot be used together, use "form.constraints" only.');
-        $this->resolveLaunchForm(['constraints' => [], 'form' => ['constraints' => []]]);
-    }
-
-    public function testEntrypointTypeConflict(): void
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessage('The "entrypoint_type" and "form.input" UI options of the process "test.process" cannot be used together, use "form.input" only.');
-        $this->resolveLaunchForm(['entrypoint_type' => 'text', 'form' => ['input' => ['type' => TextType::class]]]);
-    }
-
-    /**
-     * A null "form.input" is not given: no conflict with "entrypoint_type".
-     */
-    public function testEntrypointTypeWithANullFormInput(): void
-    {
-        [$form, $deprecations] = $this->resolveLaunchForm(['entrypoint_type' => 'file', 'form' => ['input' => null, 'context' => ['delimiter' => null]]]);
-
-        self::assertSame([self::deprecation('entrypoint_type', 'form.input.type')], $deprecations);
-        self::assertSame(['type' => FileType::class, 'options' => [], 'default' => null], $form['input']);
-        self::assertSame(['delimiter'], array_keys($form['context']));
-    }
-
-    /**
-     * The conflict depends on the presence of the options, not on their values.
-     */
-    public function testNullInputDefaultConflict(): void
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessage('The default value of the input of the process "test.process" is set both in "default.input" and in "form.input.default", use "form.input.default" only.');
-        $this->resolveLaunchForm(['form' => ['input' => ['default' => null]], 'default' => ['input' => null]]);
-    }
-
-    /**
-     * @param array<string, mixed> $ui
-     * @param array<string, mixed> $input
-     */
-    #[DataProvider('provideDeprecatedInputs')]
-    public function testDeprecatedInputIsFolded(array $ui, array $input): void
-    {
-        [$form] = $this->resolveLaunchForm($ui);
-
-        self::assertSame($input, $form['input']);
-    }
-
-    /**
-     * @return iterable<string, array{array<string, mixed>, array<string, mixed>}>
-     */
-    public static function provideDeprecatedInputs(): iterable
-    {
-        yield 'file entrypoint' => [['entrypoint_type' => 'file'], ['type' => FileType::class, 'options' => [], 'default' => null]];
-        yield 'text entrypoint with a default input' => [
-            ['entrypoint_type' => 'text', 'default' => ['input' => 'data.csv']],
-            ['type' => TextType::class, 'options' => [], 'default' => 'data.csv'],
-        ];
-        yield 'file entrypoint with a default input' => [
-            ['entrypoint_type' => 'file', 'default' => ['input' => 'data.csv']],
-            ['type' => FileType::class, 'options' => [], 'default' => null],
-        ];
-        yield 'declared input without default' => [
-            ['form' => ['input' => ['type' => TextareaType::class]], 'default' => ['input' => 'data.csv']],
-            ['type' => TextareaType::class, 'options' => [], 'default' => 'data.csv'],
-        ];
-        yield 'declared file input without default' => [
-            ['form' => ['input' => ['type' => FileType::class]], 'default' => ['input' => 'data.csv']],
-            ['type' => FileType::class, 'options' => [], 'default' => null],
-        ];
-    }
-
-    public function testDeprecatedContextDefaultIsFolded(): void
-    {
-        [$form] = $this->resolveLaunchForm([
-            'form' => ['context' => ['delimiter' => ['type' => TextType::class], 'comment' => null]],
-            'default' => ['context' => [['key' => 'delimiter', 'value' => ','], ['key' => 'delimiter', 'value' => ';']]],
-        ]);
-
-        self::assertSame(';', $form['context']['delimiter']['default']);
-        self::assertNull($form['context']['comment']['default']);
-    }
-
-    public function testContextDefaultConflict(): void
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessage('The default value of the context key "delimiter" of the process "test.process" is set both in "default.context" and in "form.context.delimiter.default", use "form.context.delimiter.default" only.');
-        $this->resolveLaunchForm([
-            'form' => ['context' => ['delimiter' => ['default' => null]]],
-            'default' => ['context' => [['key' => 'delimiter', 'value' => ',']]],
-        ]);
-    }
-
-    public function testInputDefaultConflict(): void
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessage('The default value of the input of the process "test.process" is set both in "default.input" and in "form.input.default", use "form.input.default" only.');
-        $this->resolveLaunchForm(['form' => ['input' => ['default' => 'a.csv']], 'default' => ['input' => 'b.csv']]);
-    }
-
-    public function testExecutionUserDefaultContextKey(): void
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessage('The context key "execution_user" of "default.context" of the process "test.process" is reserved: it is set to the email of the connected user.');
-        $this->resolveLaunchForm([
-            'default' => ['context' => [['key' => 'execution_user', 'value' => 'someone@example.com']]],
-        ]);
-    }
-
-    public function testExtraContextKeyNotAllowed(): void
-    {
-        $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessage('The context key "foo" of "default.context" of the process "test.process" is not declared in "form.context", and "form.allow_extra_context" is false.');
-        $this->resolveLaunchForm([
-            'form' => ['allow_extra_context' => false, 'context' => ['delimiter' => null]],
-            'default' => ['context' => [['key' => 'foo', 'value' => 'bar']]],
-        ]);
     }
 
     public function testDeclaredContextKeyWithoutExtraContext(): void
     {
-        [$form] = $this->resolveLaunchForm([
-            'form' => ['allow_extra_context' => false, 'context' => ['delimiter' => null]],
-            'default' => ['context' => [['key' => 'delimiter', 'value' => ',']]],
+        $form = $this->resolveLaunchForm([
+            'form' => ['allow_extra_context' => false, 'context' => ['delimiter' => ['default' => ',']]],
         ]);
 
         self::assertFalse($form['allow_extra_context']);
         self::assertSame(',', $form['context']['delimiter']['default']);
-    }
-
-    /**
-     * @param array<string, mixed> $ui
-     */
-    #[DataProvider('provideDeprecatedOptions')]
-    public function testDeprecatedOption(array $ui, string $deprecation): void
-    {
-        [, $deprecations] = $this->resolveLaunchForm($ui);
-
-        self::assertSame([$deprecation], $deprecations);
-    }
-
-    /**
-     * @return iterable<string, array{array<string, mixed>, string}>
-     */
-    public static function provideDeprecatedOptions(): iterable
-    {
-        yield 'entrypoint_type' => [['entrypoint_type' => 'text'], self::deprecation('entrypoint_type', 'form.input.type')];
-        yield 'default' => [['default' => []], self::deprecation('default', 'form.input.default" and "form.context.<key>.default')];
-        yield 'constraints' => [['constraints' => []], self::deprecation('constraints', 'form.constraints')];
-    }
-
-    public function testNewFormatIsNotDeprecated(): void
-    {
-        [, $deprecations] = $this->resolveLaunchForm([
-            'ui_launch_mode' => 'form',
-            'form' => [
-                'input' => ['type' => FileType::class, 'options' => ['constraints' => [['NotNull' => null]]]],
-                'context' => ['delimiter' => ['type' => ChoiceType::class, 'default' => ',', 'options' => ['choices' => [',' => ',']]]],
-                'allow_extra_context' => false,
-                'constraints' => [],
-            ],
-        ]);
-
-        self::assertSame([], $deprecations);
     }
 
     public function testLaunchFormOfAnUnknownProcess(): void
@@ -572,7 +374,7 @@ class LaunchFormOptionsResolverTest extends TestCase
     #[DataProvider('provideLaunchFormData')]
     public function testLaunchFormData(array $ui, array $data): void
     {
-        [$form] = $this->resolveLaunchForm($ui);
+        $form = $this->resolveLaunchForm($ui);
 
         self::assertSame($data, $form['data']);
     }
@@ -589,129 +391,25 @@ class LaunchFormOptionsResolverTest extends TestCase
             ]],
             ['input' => 'data.csv', 'context' => ['delimiter' => ',', 'comment' => null, 'dry_run' => false]],
         ];
-        yield 'deprecated format' => [
-            ['default' => ['input' => 'data.csv', 'context' => [['key' => 'foo', 'value' => 'bar']]]],
-            ['input' => 'data.csv', 'context' => ['foo' => 'bar']],
-        ];
-        yield 'mixed format' => [
-            [
-                'form' => ['context' => ['delimiter' => null, 'comment' => ['default' => 'none']]],
-                'default' => ['context' => [['key' => 'foo', 'value' => 'bar'], ['key' => 'delimiter', 'value' => ';']]],
-            ],
-            ['input' => null, 'context' => ['delimiter' => ';', 'comment' => 'none', 'foo' => 'bar']],
-        ];
         yield 'file input' => [['form' => ['input' => ['type' => FileType::class]]], ['input' => null, 'context' => []]];
-        // The last row of a key wins, the free keys keep the order of their first row
-        yield 'duplicated free keys' => [
-            ['default' => ['context' => [['key' => 'foo', 'value' => 'a'], ['key' => 'bar', 'value' => 'b'], ['key' => 'foo', 'value' => 'c']]]],
-            ['input' => null, 'context' => ['foo' => 'c', 'bar' => 'b']],
+        // The declared keys, in their order of declaration
+        yield 'order of declaration' => [
+            ['form' => ['context' => ['b' => ['default' => 'B'], 'a' => ['default' => 'A']]]],
+            ['input' => null, 'context' => ['b' => 'B', 'a' => 'A']],
         ];
-        // The declared keys first, in their order of declaration, whatever the order of the deprecated rows
-        yield 'declared keys first' => [
-            [
-                'form' => ['context' => ['b' => null, 'a' => ['default' => 'A']]],
-                'default' => ['context' => [['key' => 'free', 'value' => 'F'], ['key' => 'b', 'value' => 'B']]],
-            ],
-            ['input' => null, 'context' => ['b' => 'B', 'a' => 'A', 'free' => 'F']],
-        ];
-    }
-
-    /**
-     * The duplicated rows of "default.context" are kept in the resolved "default" option (backward compatibility),
-     * the last one wins in the launch form.
-     */
-    public function testDuplicatedDefaultContextKeys(): void
-    {
-        $rows = [['key' => 'delimiter', 'value' => ','], ['key' => 'foo', 'value' => 'a'], ['key' => 'foo', 'value' => 'b'], ['key' => 'delimiter', 'value' => ';']];
-        $ui = ['form' => ['context' => ['delimiter' => null]], 'default' => ['context' => $rows]];
-        [$form] = $this->resolveLaunchForm($ui);
-
-        $uiOptions = $this->createManager(['test.process' => $this->rawProcess(['ui' => $ui])])->getUiOptions('test.process');
-        self::assertSame($rows, $uiOptions['default']['context'] ?? null);
-        self::assertSame(';', $form['context']['delimiter']['default']);
-        self::assertSame(['delimiter' => ';', 'foo' => 'b'], $form['data']['context']);
-    }
-
-    public function testDeprecationsAreTriggeredOncePerResolution(): void
-    {
-        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => ['entrypoint_type' => 'text']])]);
-
-        $deprecations = $this->collectDeprecations(static function () use ($manager): void {
-            $manager->getLaunchFormOptions('test.process');
-            $manager->getLaunchFormOptions('test.process');
-        });
-
-        $expected = self::deprecation('entrypoint_type', 'form.input.type');
-        self::assertSame([$expected, $expected], $deprecations);
     }
 
     /**
      * @param array<string, mixed> $ui
      *
-     * @return array{LaunchFormOptions, list<string>}
+     * @return LaunchFormOptions
      */
     private function resolveLaunchForm(array $ui): array
     {
-        $manager = $this->createManager(['test.process' => $this->rawProcess(['ui' => $ui])]);
-
-        $form = null;
-        $deprecations = $this->collectDeprecations(static function () use ($manager, &$form): void {
-            $form = $manager->getLaunchFormOptions('test.process');
-        });
+        $form = $this->createManager(['test.process' => $this->rawProcess(['ui' => $ui])])->getLaunchFormOptions('test.process');
         self::assertIsArray($form);
-        // Every resolution checks its deprecations: exactly one per deprecated option given
-        self::assertSame(self::expectedDeprecations($ui), $deprecations);
 
-        return [$form, $deprecations];
-    }
-
-    /**
-     * The deprecations triggered by the resolution of the given UI options, in their order of resolution.
-     *
-     * @param array<string, mixed> $ui
-     *
-     * @return list<string>
-     */
-    private static function expectedDeprecations(array $ui): array
-    {
-        $replacements = [
-            'entrypoint_type' => 'form.input.type',
-            'constraints' => 'form.constraints',
-            'default' => 'form.input.default" and "form.context.<key>.default',
-        ];
-        $deprecations = [];
-        foreach ($replacements as $option => $replacement) {
-            if (\array_key_exists($option, $ui)) {
-                $deprecations[] = self::deprecation($option, $replacement);
-            }
-        }
-
-        return $deprecations;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function collectDeprecations(\Closure $callback): array
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
-    }
-
-    private static function deprecation(string $option, string $replacement): string
-    {
-        return \sprintf('Since cleverage/ui-process-bundle 3.5: The "%s" UI option of the process "test.process" is deprecated, use "%s" instead.', $option, $replacement);
+        return $form;
     }
 
     /**

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Controller\Admin;
 
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -32,6 +33,7 @@ use Symfony\Component\Form\Extension\Core\Type\PasswordType;
 use Symfony\Component\Form\Extension\Core\Type\RepeatedType;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
@@ -42,10 +44,14 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_USER')]
 class UserCrudController extends AbstractCrudController
 {
-    /** @param array<string, string> $roles */
+    /**
+     * @param array<string, string> $roles
+     * @param class-string<User>    $userClass the configured class of the users
+     */
     public function __construct(
         private readonly array $roles,
         private readonly AdminUrlGenerator $adminUrlGenerator,
+        private readonly string $userClass = User::class,
     ) {
     }
 
@@ -60,7 +66,7 @@ class UserCrudController extends AbstractCrudController
 
     public static function getEntityFqcn(): string
     {
-        return User::class;
+        return EntityClasses::current(User::class);
     }
 
     #[\Override]
@@ -107,13 +113,22 @@ class UserCrudController extends AbstractCrudController
                 ->addCssClass('text-warning'))->update(Crud::PAGE_INDEX, Action::DELETE, static fn (Action $action) => $action->setIcon('fa fa-trash-o')
                 ->setLabel(false)
                 ->addCssClass(''))->update(Crud::PAGE_INDEX, Action::BATCH_DELETE, static fn (Action $action) => $action->setLabel('Delete')
-                ->addCssClass(''))->add(Crud::PAGE_EDIT, Action::new('generateToken')->linkToCrudAction('generateToken'));
+                ->addCssClass(''))->add(Crud::PAGE_EDIT, Action::new('generateToken')
+                // POST form with a CSRF token: the token of the user is replaced
+                ->linkToUrl(fn (User $user): string => $this->adminUrlGenerator->unsetAll()
+                    ->setController(self::class)
+                    ->setAction('generateToken')
+                    ->setEntityId($user->getId())
+                    ->set('csrfToken', $this->getGenerateTokenCsrfToken($user))
+                    ->generateUrl())
+                ->renderAsForm()
+                ->askConfirmation('The current API token of this user will no longer work.'));
     }
 
     /**
      * Same permission as the users (setEntityPermission()), which EasyAdmin only applies to its built-in actions.
      */
-    #[AdminRoute(path: '{id}/generate-token', name: 'generateToken')]
+    #[AdminRoute(path: '{id}/generate-token', name: 'generateToken', options: ['methods' => ['POST']])]
     #[IsGranted('ROLE_ADMIN')]
     public function generateToken(): Response
     {
@@ -122,6 +137,9 @@ class UserCrudController extends AbstractCrudController
         if (!$user instanceof User) {
             throw $this->createNotFoundException('User not found.');
         }
+        if (!$this->isCsrfTokenValid($this->generateTokenCsrfTokenId($user), (string) $adminContext->getRequest()->query->get('csrfToken'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token.');
+        }
         // 32 hexadecimal characters, as before, from a cryptographically secure source: md5(uniqid(date('YmdHis'))) was
         // predictable from the date of the generation
         $token = bin2hex(random_bytes(16));
@@ -129,16 +147,31 @@ class UserCrudController extends AbstractCrudController
         /** @var ManagerRegistry $doctrine */
         $doctrine = $this->container->get('doctrine');
         /** @var EntityManagerInterface $entityManager */
-        $entityManager = $doctrine->getManagerForClass(User::class);
+        $entityManager = $doctrine->getManagerForClass($this->userClass);
         $this->persistEntity($entityManager, $user);
         $this->addFlash('success', 'New token generated '.$token.' (keep it in secured area. This token will never be displayed anymore)');
 
+        // unsetAll(): without it, the CSRF token of the current request would be kept in the URL of the edit page
         return $this->redirect(
             $this->adminUrlGenerator
+                ->unsetAll()
                 ->setController(self::class)
                 ->setAction(Action::EDIT)
                 ->setEntityId($user->getId())
                 ->generateUrl()
         );
+    }
+
+    private function getGenerateTokenCsrfToken(User $user): string
+    {
+        /** @var CsrfTokenManagerInterface $csrfTokenManager */
+        $csrfTokenManager = $this->container->get('security.csrf.token_manager');
+
+        return $csrfTokenManager->getToken($this->generateTokenCsrfTokenId($user))->getValue();
+    }
+
+    private function generateTokenCsrfTokenId(User $user): string
+    {
+        return 'generate-token-'.$user->getId();
     }
 }

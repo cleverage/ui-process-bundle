@@ -32,8 +32,13 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
  */
 class HttpProcessExecutionAuthenticator extends AbstractAuthenticator
 {
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    /**
+     * @param class-string<User> $userClass the configured class of the users
+     */
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+        private readonly string $userClass = User::class,
+    ) {
     }
 
     public function supports(Request $request): ?bool
@@ -48,7 +53,7 @@ class HttpProcessExecutionAuthenticator extends AbstractAuthenticator
         }
         $token = $request->headers->get('Authorization');
         $token = str_replace('Bearer ', '', $token ?? '');
-        $user = $this->entityManager->getRepository(User::class)->findOneBy(
+        $user = $this->entityManager->getRepository($this->userClass)->findOneBy(
             ['token' => (new Pbkdf2PasswordHasher())->hash($token)]
         );
         if (null === $user) {

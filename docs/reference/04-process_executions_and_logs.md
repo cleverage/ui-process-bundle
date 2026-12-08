@@ -187,6 +187,10 @@ When `store_in_database` is `true` (default), log records are also stored in the
 | `context`   | Log record context (limited, see below).      |
 | `createdAt` | Date of the log record.                       |
 
+The `id` of the table is a `BIGINT` (auto-increment, or a sequence on PostgreSQL): its values are not reused after a
+purge, an `INT` could be exhausted by an application logging a lot (2 147 483 647 log records, about 7 months at 10
+million log records a day).
+
 The lengths are counted in characters (Unicode code points, as MySQL and PostgreSQL do): an emoji or a letter with
 combining marks may count several characters. The invalid UTF-8 sequences of the message and the channel are replaced
 by `?` and their NUL characters removed; a context which cannot be encoded in JSON is stored with its invalid UTF-8 sequences replaced by `U+FFFD` (`�`)
@@ -228,8 +232,8 @@ On processes logging a lot, storing logs in database may be slow and memory cons
 disable `store_in_database` and rely on the log file (see [troubleshooting](../troubleshooting.md)).
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     logs:
         store_in_database: true
         database_level: Warning # Only warnings and errors in database
@@ -276,20 +280,23 @@ doctrine:
                 connection: process_ui
                 mappings:
                     CleverAgeUiProcessBundle:
-                        type: attribute
+                        type: xml
                         is_bundle: true
 
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     process_execution:
         entity_manager: process_ui
 ```
 
 The entity manager is the `doctrine.orm.<name>_entity_manager` service. The `ProcessExecutionRepository` service of the
 bundle uses it too (reset by its name when it has been closed); the pages of the UI read the entities with the entity
-manager managing their class (the default one in this example). Each running process then opens one more connection to
+manager managing their class (the default one in this example). When the entities are
+[overridden](10-entities.md), map the overriding entities in this entity manager too, preferably from a directory of
+their own, so as not to map all the entities of your application there. An overriding entity not mapped in this
+entity manager makes the cache warmup fail. Each running process then opens one more connection to
 the database. The migrations of the bundle are still executed on the connection of Doctrine Migrations (the same
-database). With SQLite, two connections writing to the same file may wait for each other's lock: keep the default.
+database).
 
 ### Log retention
 
@@ -309,14 +316,14 @@ its `outputs`, an invalid `logs` option), with a warning naming it: the other pr
 `ui` or `notification` option of a process does not affect the purge of its logs.
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     logs:
         database_max_days: 30
         file_max_days: 180
 
 # A process whose logs are kept longer
-clever_age_process:
+cleverage_process:
     configurations:
         app.daily_import:
             options:
@@ -354,7 +361,6 @@ the table during a maintenance window (no process running: the table is locked w
 |---------------------|-------------------------------|
 | PostgreSQL          | `VACUUM FULL log_record;`     |
 | MySQL / MariaDB     | `OPTIMIZE TABLE log_record;`  |
-| SQLite              | `VACUUM;` (whole database)    |
 
 The command does not run them: they would block the running processes, which write their logs in this table.
 
@@ -364,7 +370,7 @@ The "Process > Logs" menu lists the database logs (250 per page), with their lev
 info ?" column. The detail page displays the log context. They can be filtered by process (or execution), level,
 message, context and date. The message and context filters are case-insensitive, on every database. The context
 filter searches the JSON representation of the context (e.g. `"file":` finds the `file` keys), also with the
-characters escaped by the JSON encoding of Doctrine, kept as they are by PostgreSQL, MariaDB and SQLite (`/` written
+characters escaped by the JSON encoding of Doctrine, kept as they are by PostgreSQL and MariaDB (`/` written
 `\/`, `"` written `\"`, non-ASCII characters written `\uXXXX`): `/var/data` or `Élodie` are found on every database.
 On these databases, the search of a non-ASCII character is case-sensitive (`élodie` does not find `Élodie`).
 

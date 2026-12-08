@@ -11,7 +11,7 @@ security:
     providers:
         process_user_provider:
             entity:
-                class: CleverAge\UiProcessBundle\Entity\User
+                class: CleverAge\UiProcessBundle\Entity\UserInterface
                 property: email
     firewalls:
         main:
@@ -20,11 +20,13 @@ security:
             form_login:
                 login_path: cleverage_ui_process_login
                 check_path: cleverage_ui_process_login
+                enable_csrf: true
             login_throttling: ~
             logout:
                 path: cleverage_ui_process_logout
                 target: cleverage_ui_process_login
                 clear_site_data: '*'
+                enable_csrf: true
 ```
 
 This configuration is added **after** the application one, so it overrides it: the `provider`, `form_login` and `logout`
@@ -32,6 +34,16 @@ of your `main` firewall are replaced by the bundle ones (e.g. the `provider: use
 recipe), and the API token authenticator is added to it. So your application firewall must be named `main`, and it is
 dedicated to the UI. To keep the control of your security configuration, disable it, see
 [configuring the security in your application](#configuring-the-security-in-your-application).
+
+The login form is protected by a CSRF token (token id `authenticate`, parameter `_csrf_token`): the Symfony CSRF
+protection must be enabled (`framework.csrf_protection`, enabled by default when the session is; the forms and
+actions of the UI pages require it too), otherwise the container fails to compile with a message explaining it. If
+you override the login template, keep the `_csrf_token` field (the `csrf_token_intention` variable passed by
+`LoginController`).
+
+The logout is also protected by a CSRF token (token id `logout`, parameter `_csrf_token`): the logout link of the UI
+menu carries it. To link to the logout from your own templates, use `logout_path()` (or `logout_url()`), which adds the
+token, rather than `path('cleverage_ui_process_logout')`.
 
 ### Login throttling
 
@@ -63,21 +75,29 @@ The UI pages are protected by `#[IsGranted]` attributes, no `access_control` rul
 
 ### Configuring the security in your application
 
-Set `clever_age_ui_process.security.configure_firewall` to `false` (it must be a literal boolean, not a parameter nor an
-environment variable): the bundle no longer adds any `security` configuration, neither the user provider nor the
+Set the `cleverage_ui_process.security.configure_firewall` option to `false` (it must be a literal boolean, not a
+parameter nor an environment variable): the bundle no longer adds any `security` configuration, neither the user provider nor the
 firewall. Configure them in your application, on the firewall and with the provider of your choice. The UI requires:
 
-- a user provider of the `CleverAge\UiProcessBundle\Entity\User` entity, by `email`;
+- a user provider of the users, by `email`: of the `CleverAge\UiProcessBundle\Entity\UserInterface` interface,
+  resolved to the configured class of the users (the `User` entity of the bundle, or your entity overriding it, see
+  [override the entities](10-entities.md)). A provider on `CleverAge\UiProcessBundle\Entity\User` (as in 3.x) only works
+  as long as the users are not overridden: the class of the bundle is then rejected when the users are loaded;
 - a firewall covering the UI routes, with a login form on the `cleverage_ui_process_login` route and the logout on the
   `cleverage_ui_process_logout` route;
 - the `cleverage_ui_process.security.http_process_execution_authenticator` authenticator on the firewall covering the
   `cleverage_ui_process_http_execute` route, for the [HTTP API](06-http_api.md).
 
+The UI requires the Symfony CSRF protection in any case (`framework.csrf_protection`, enabled by default when the
+session is): the login form carries a CSRF token (token id `authenticate`), the forms and actions of its pages too.
+Enable `enable_csrf` on the `form_login` of your firewall, as below, so that the token of the login form is checked,
+and on its `logout`, so that the logout requires a token too.
+
 For instance, with the same behaviour as the bundle configuration on a firewall dedicated to the UI:
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     security:
         configure_firewall: false
 ```
@@ -88,7 +108,7 @@ security:
     providers:
         process_user_provider:
             entity:
-                class: CleverAge\UiProcessBundle\Entity\User
+                class: CleverAge\UiProcessBundle\Entity\UserInterface
                 property: email
     firewalls:
         process:
@@ -98,11 +118,13 @@ security:
             form_login:
                 login_path: cleverage_ui_process_login
                 check_path: cleverage_ui_process_login
+                enable_csrf: true
             login_throttling: ~
             logout:
                 path: cleverage_ui_process_logout
                 target: cleverage_ui_process_login
                 clear_site_data: '*'
+                enable_csrf: true
         main:
             # ... your application firewall
 ```
@@ -123,14 +145,15 @@ secrets (passwords, tokens) in the context, and keep in mind that its values com
 [contextual values](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#contextual-values)
 for the options in which they must not be used (e.g. a shell `commandline`).
 
-The roles selectable in the user edit form are configured with `clever_age_ui_process.security.roles` (default
+The roles selectable in the user edit form are configured with `cleverage_ui_process.security.roles` (default
 `['ROLE_ADMIN']`, see [bundle configuration](01-bundle_configuration.md#security)). Add your own roles there if your
 application uses them, e.g. with a `role_hierarchy`.
 
 Users
 -----
 
-Users are stored in the `process_user` table (`CleverAge\UiProcessBundle\Entity\User`):
+Users are stored in the `process_user` table (`CleverAge\UiProcessBundle\Entity\User`, or the entity of your
+application overriding it, see [override the entities](10-entities.md)):
 
 | Field                   | Description                                                                                                  |
 |-------------------------|--------------------------------------------------------------------------------------------------------------|
@@ -158,23 +181,20 @@ Routes are imported with `@CleverAgeUiProcessBundle/config/routes/*.yaml`, or
 `@CleverAgeUiProcessBundle/config/routes/controllers.yaml` when the EasyAdmin routes are already imported, as done by the
 Symfony Flex recipe (see [installation](../index.md#import-routes)).
 
-| Route name                          | Former name (deprecated) | Path                             | Description                                                                                  |
-|-------------------------------------|--------------------------|----------------------------------|----------------------------------------------------------------------------------------------|
-| `cleverage_ui_process`              | `process`                | `/process`                       | EasyAdmin dashboard, redirects to the executions list. CRUD pages are sub-routes of it.     |
-| `cleverage_ui_process_login`        | `process_login`          | `/process/login`                 | Login form.                                                                                  |
-| `cleverage_ui_process_logout`       | `process_logout`         | `/process/logout`                | Logout.                                                                                      |
-| `cleverage_ui_process_list`         | `process_list`           | `/process/list`                  | List of public processes.                                                                    |
-| `cleverage_ui_process_launch`       | `process_launch`         | `/process/launch?process=<code>` | Launch a process (confirmation, form or direct, see [launch modes](02-process_ui_options.md#launch-modes)). |
-| `cleverage_ui_process_http_execute` | `http_process_execute`   | `/http/process/execute` (POST)   | [HTTP API](06-http_api.md).                                                                  |
+| Route name                          | Path                             | Description                                                                                  |
+|-------------------------------------|----------------------------------|----------------------------------------------------------------------------------------------|
+| `cleverage_ui_process`              | `/process`                       | EasyAdmin dashboard, redirects to the executions list. CRUD pages are sub-routes of it.     |
+| `cleverage_ui_process_login`        | `/process/login`                 | Login form.                                                                                  |
+| `cleverage_ui_process_logout`       | `/process/logout`                | Logout.                                                                                      |
+| `cleverage_ui_process_list`         | `/process/list`                  | List of public processes.                                                                    |
+| `cleverage_ui_process_launch`       | `/process/launch?process=<code>` | Launch a process (confirmation, form or direct, see [launch modes](02-process_ui_options.md#launch-modes)). |
+| `cleverage_ui_process_http_execute` | `/http/process/execute` (POST)   | [HTTP API](06-http_api.md).                                                                  |
 
 The routes of the CRUD pages are generated by EasyAdmin from the dashboard route name:
-`cleverage_ui_process_<crud>_<action>` (e.g. `cleverage_ui_process_process_execution_index`), formerly
-`process_<crud>_<action>`.
+`cleverage_ui_process_<crud>_<action>` (e.g. `cleverage_ui_process_process_execution_index`).
 
-The former route names are deprecated aliases since 3.3 (`config/routes/deprecated_aliases.yaml`), removed in 4.0:
-generating a URL with them, or opening a `?routeName=<former name>` URL of the dashboard, still works and triggers a
-deprecation. They are not defined when only `controllers.yaml` is imported (Symfony Flex recipe): import
-`deprecated_aliases.yaml` too if your application still uses them.
+The former route names (`process`, `process_login`, `process_<crud>_<action>`...), deprecated aliases since 3.3, are
+removed in 4.0 (see `UPGRADE.md`).
 
 The EasyAdmin routes (the dashboard and its CRUD pages) are generated by the `easyadmin.routes` loader imported by
 `config/routes/easyadmin.yaml`. This loader generates the routes of **every** dashboard, including the ones of your

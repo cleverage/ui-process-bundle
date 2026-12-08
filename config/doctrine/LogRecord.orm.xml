@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Mapped superclass, turned back into an entity when it is not overridden (cleverage_ui_process.entities option, see
+    OverridableEntitiesDriver). The table, column and index names are a contract of the bundle (shipped migrations): they
+    must not depend on the naming strategy of the application.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <mapped-superclass name="CleverAge\UiProcessBundle\Entity\LogRecord" table="log_record">
+        <indexes>
+            <index name="idx_log_record_level" columns="level"/>
+            <index name="idx_log_record_created_at" columns="created_at"/>
+        </indexes>
+
+        <id name="id" type="bigint" column="id">
+            <generator strategy="AUTO"/>
+        </id>
+
+        <field name="channel" type="string" column="channel" length="64"/>
+        <field name="level" type="integer" column="level"/>
+        <field name="message" type="string" column="message" length="512"/>
+        <field name="context" type="json" column="context"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at"/>
+
+        <!-- The interface is resolved to the configured ProcessExecution class (resolve_target_entities) -->
+        <many-to-one field="processExecution" target-entity="CleverAge\UiProcessBundle\Entity\ProcessExecutionInterface">
+            <cascade>
+                <cascade-persist/>
+            </cascade>
+            <join-column name="process_execution_id" referenced-column-name="id" nullable="false" on-delete="CASCADE"/>
+        </many-to-one>
+    </mapped-superclass>
+</doctrine-mapping>

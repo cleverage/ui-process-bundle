@@ -14,23 +14,18 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Tests;
 
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Exception\LogicException;
 
 #[CoversClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
@@ -47,34 +42,27 @@ class CleverAgeUiProcessBundleTest extends TestCase
 
     public function testContainerExtension(): void
     {
-        $extension = (new CleverAgeUiProcessBundle())->getContainerExtension();
+        $bundle = new CleverAgeUiProcessBundle();
+        $extension = $bundle->getContainerExtension();
 
-        self::assertInstanceOf(CleverAgeUiProcessExtension::class, $extension);
-        self::assertSame('clever_age_ui_process', $extension->getAlias());
+        self::assertSame('cleverage_ui_process', $extension->getAlias());
+        // Built once
+        self::assertSame($extension, $bundle->getContainerExtension());
     }
 
-    public function testDoctrineLazyGhostObjectsCheckIsRegistered(): void
+    /**
+     * The former root of the configuration is no longer recognized (renamed in v4.0).
+     */
+    public function testFormerAliasIsNotRegistered(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeUiProcessBundle())->build($container);
+        $container->registerExtension((new CleverAgeUiProcessBundle())->getContainerExtension());
 
-        $passes = array_filter(
-            $container->getCompilerPassConfig()->getPasses(),
-            static fn (object $pass): bool => $pass instanceof CheckDoctrineLazyGhostObjectsPass,
-        );
-        self::assertCount(1, $passes);
-    }
-
-    public function testUploadDirectoryParameterPassIsRegistered(): void
-    {
-        $container = new ContainerBuilder();
-        (new CleverAgeUiProcessBundle())->build($container);
-
-        $passes = array_filter(
-            $container->getCompilerPassConfig()->getPasses(),
-            static fn (object $pass): bool => $pass instanceof UploadDirectoryParameterPass,
-        );
-        self::assertCount(1, $passes);
+        self::assertTrue($container->hasExtension('cleverage_ui_process'));
+        self::assertFalse($container->hasExtension('clever_age_ui_process'));
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Container extension "clever_age_ui_process" is not registered.');
+        $container->loadFromExtension('clever_age_ui_process', []);
     }
 
     public function testLoginThrottlingPassIsRegistered(): void

@@ -16,6 +16,7 @@ namespace CleverAge\UiProcessBundle\Controller\Admin;
 use CleverAge\UiProcessBundle\Admin\Field\ContextField;
 use CleverAge\UiProcessBundle\Admin\Field\EnumField;
 use CleverAge\UiProcessBundle\Admin\Filter\ProcessExecutionDurationFilter;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessExecutionStatus;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
@@ -29,7 +30,6 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
-use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -37,7 +37,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @extends AbstractCrudController<ProcessExecution>
@@ -48,25 +47,18 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class ProcessExecutionCrudController extends AbstractCrudController
 {
     /**
-     * @param TranslatorInterface|null $translator deprecated since 3.3, no longer used (the duration format is defined in
-     *                                             the admin/field/duration.html.twig template), will be removed in 4.0
-     * @param int                      $staleAfter seconds without heartbeat after which a started execution is
-     *                                             considered as not responding
+     * @param int $staleAfter seconds without heartbeat after which a started execution is considered as not responding
      */
     public function __construct(
         private readonly ProcessExecutionRepository $processExecutionRepository,
         private readonly string $logDirectory,
-        ?TranslatorInterface $translator = null,
         private readonly int $staleAfter = 900,
     ) {
-        if ($translator instanceof TranslatorInterface) {
-            trigger_deprecation('cleverage/ui-process-bundle', '3.3', 'Passing a translator to "%s::__construct()" is deprecated, it is not used. The argument will be removed in 4.0.', self::class);
-        }
     }
 
     public static function getEntityFqcn(): string
     {
-        return ProcessExecution::class;
+        return EntityClasses::current(ProcessExecution::class);
     }
 
     #[\Override]
@@ -257,9 +249,7 @@ class ProcessExecutionCrudController extends AbstractCrudController
     {
         return $filters
             ->add('code')
-            // The value_type_options set by EasyAdmin replace the widget of its date filter type, whose default is
-            // deprecated with Symfony 6.4 (single_text since Symfony 7.0)
-            ->add(DateTimeFilter::new('startDate')->setFormTypeOption('value_type_options.widget', 'single_text'))
+            ->add('startDate')
             ->add(
                 ProcessExecutionDurationFilter::new('duration', 'Duration (in seconds)')
                     ->setFormTypeOption('mapped', false)

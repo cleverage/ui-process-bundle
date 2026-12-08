@@ -13,46 +13,31 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Entity;
 
-use Doctrine\DBAL\Types\Types;
-use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
-use Symfony\Component\Security\Core\User\UserInterface;
-
-#[ORM\Entity]
-#[ORM\Table(name: 'process_user')]
-#[ORM\Index(name: 'idx_process_user_email', columns: ['email'])]
-class User implements UserInterface, PasswordAuthenticatedUserInterface
+/**
+ * Mapped in config/doctrine/User.orm.xml. Can be overridden by an entity of the application extending it (option
+ * "cleverage_ui_process.entities.user.class"): see the "Override the entities" page of the reference.
+ */
+class User implements UserInterface
 {
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column(name: 'id')]
     private ?int $id = null;
 
-    #[ORM\Column(name: 'email', type: Types::STRING, length: 255, unique: true)]
     private string $email;
 
-    #[ORM\Column(name: 'firstname', type: Types::STRING, length: 255, nullable: true)]
     private ?string $firstname = null;
 
-    #[ORM\Column(name: 'lastname', type: Types::STRING, length: 255, nullable: true)]
     private ?string $lastname = null;
 
     /**
      * @var string[]
      */
-    #[ORM\Column(name: 'roles', type: Types::JSON)]
     private array $roles = [];
 
-    #[ORM\Column(name: 'password', type: Types::STRING, length: 255, nullable: true)]
     private ?string $password = null;
 
-    #[ORM\Column(name: 'timezone', type: Types::STRING, length: 255, nullable: true)]
     private ?string $timezone = null;
 
-    #[ORM\Column(name: 'locale', type: Types::STRING, length: 255, nullable: true)]
     private ?string $locale = null;
 
-    #[ORM\Column(name: 'token', type: Types::STRING, length: 255, nullable: true)]
     private ?string $token = null;
 
     public function getId(): ?int

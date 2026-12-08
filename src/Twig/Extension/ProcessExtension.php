@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Twig\Extension;
 
 use CleverAge\UiProcessBundle\Twig\Runtime\ProcessExtensionRuntime;
-use Twig\DeprecatedCallableInfo;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -28,8 +27,6 @@ class ProcessExtension extends AbstractExtension
     {
         return [
             new TwigFunction('cleverage_ui_process_resolve_ui_options', [ProcessExtensionRuntime::class, 'getUiOptions']),
-            // Former names, removed in 4.0
-            new TwigFunction('resolve_ui_options', [ProcessExtensionRuntime::class, 'getUiOptions'], ['deprecation_info' => new DeprecatedCallableInfo('cleverage/ui-process-bundle', '3.3', 'cleverage_ui_process_resolve_ui_options')]),
         ];
     }
 }

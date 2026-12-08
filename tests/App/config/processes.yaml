@@ -1,5 +1,4 @@
-# Processes of the functional tests, loaded by TestKernel: the tasks are referenced by code (task: <code>), replaced
-# by their service with cleverage/process-bundle < 5.4
+# Processes of the functional tests, loaded by TestKernel
 configurations:
     test.process:
         description: 'Process used by the functional tests'
@@ -20,12 +19,12 @@ configurations:
         options:
             ui:
                 ui_launch_mode: form
-                entrypoint_type: text
-                default:
-                    input: 'default input'
+                form:
+                    input:
+                        default: 'default input'
                     context:
-                        - key: 'key1'
-                          value: 'value1'
+                        key1:
+                            default: 'value1'
         tasks:
             data:
                 task: dummy
@@ -35,15 +34,16 @@ configurations:
         options:
             ui:
                 ui_launch_mode: form
-                constraints:
-                    - Collection:
-                          fields:
-                              input: ~
-                              context:
-                                  - Collection:
-                                        fields:
-                                            key1:
-                                                - NotBlank: ~
+                form:
+                    constraints:
+                        - Collection:
+                              fields:
+                                  input: ~
+                                  context:
+                                      - Collection:
+                                            fields:
+                                                key1:
+                                                    - NotBlank: ~
         tasks:
             data:
                 task: dummy
@@ -208,7 +208,9 @@ configurations:
         options:
             ui:
                 ui_launch_mode: form
-                entrypoint_type: file
+                form:
+                    input:
+                        type: Symfony\Component\Form\Extension\Core\Type\FileType
         tasks:
             data:
                 task: dummy
@@ -223,7 +225,7 @@ configurations:
             data:
                 task: file_reader
                 options:
-                    filename: '/nonexistent/file.txt'
+                    file_path: '/nonexistent/file.txt'
     test.notification:
         public: false
         options:
@@ -242,7 +244,7 @@ configurations:
             data:
                 task: file_reader
                 options:
-                    filename: '/nonexistent/file.txt'
+                    file_path: '/nonexistent/file.txt'
     test.logs_retention:
         public: false
         options:

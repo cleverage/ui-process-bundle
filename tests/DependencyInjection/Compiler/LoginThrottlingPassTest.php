@@ -28,7 +28,7 @@ use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 #[CoversClass(LoginThrottlingPass::class)]
 class LoginThrottlingPassTest extends TestCase
 {
-    private const AUTHENTICATOR = 'cleverage_ui_process.security.http_process_execution_authenticator';
+    private const string AUTHENTICATOR = 'cleverage_ui_process.security.http_process_execution_authenticator';
 
     public function testTheLimiterOfEveryFirewallIsDecorated(): void
     {

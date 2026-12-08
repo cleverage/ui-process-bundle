@@ -18,12 +18,15 @@
     - [Console commands](reference/07-console_commands.md)
     - [Messenger & asynchronous execution](reference/08-messenger.md)
     - [Notifications](reference/09-notifications.md)
+    - [Override the entities](reference/10-entities.md)
 - [Troubleshooting](troubleshooting.md)
 - [CleverAge/ProcessBundle documentation](https://github.com/cleverage/process-bundle/blob/main/docs/index.md)
 
 ## Prerequisite
 
-CleverAge/ProcessBundle must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
+PHP 8.3 or later and Symfony 7.4 or 8.x are required.
+
+CleverAge/ProcessBundle 6 must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
 
 This bundle provides a web UI, built on [EasyAdmin](https://symfony.com/bundles/EasyAdminBundle/current/index.html),
 on top of the process bundle. It does not provide any process task. Its features are:
@@ -52,8 +55,8 @@ composer require cleverage/ui-process-bundle
 
 With [Symfony Flex](https://symfony.com/doc/current/setup/flex.html), the
 [recipe](https://github.com/symfony/recipes-contrib/tree/main/cleverage/ui-process-bundle) registers the bundle,
-imports its routes (`config/routes/clever_age_ui_process.yaml`) and creates its configuration
-(`config/packages/clever_age_ui_process.yaml`, see [configuration](#configuration)). The recipes of its dependencies
+imports its routes (`config/routes/cleverage_ui_process.yaml`) and creates its configuration
+(`config/packages/cleverage_ui_process.yaml`, see [configuration](#configuration)). The recipes of its dependencies
 configure the security password hasher and the Doctrine naming strategy expected below: go straight to the
 [database](#database) step.
 
@@ -78,8 +81,8 @@ CleverAge\UiProcessBundle\CleverAgeUiProcessBundle::class => ['all' => true],
 ### Import routes
 
 ```yaml
-# config/routes/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/routes/cleverage_ui_process.yaml
+cleverage_ui_process:
     resource: '@CleverAgeUiProcessBundle/config/routes/*.yaml'
 ```
 
@@ -88,13 +91,10 @@ EasyAdmin routes are already imported (e.g. `config/routes/easyadmin.yaml`, crea
 only the controllers, as the recipe does:
 
 ```yaml
-# config/routes/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/routes/cleverage_ui_process.yaml
+cleverage_ui_process:
     resource: '@CleverAgeUiProcessBundle/config/routes/controllers.yaml'
 ```
-
-The former route names, deprecated since 3.3, are then not defined: if your application still uses them, also import
-`@CleverAgeUiProcessBundle/config/routes/deprecated_aliases.yaml`.
 
 See [routes](reference/03-users_and_security.md#routes).
 
@@ -112,25 +112,16 @@ security:
 ```
 
 To configure the security in your application instead (e.g. on a dedicated firewall), set
-`clever_age_ui_process.security.configure_firewall` to `false`. See [users & security](reference/03-users_and_security.md).
+the `cleverage_ui_process.security.configure_firewall` option to `false`. See [users & security](reference/03-users_and_security.md).
 
 ### Database
 
-Supported databases: **MySQL / MariaDB** and **PostgreSQL** (maintained versions).
+Supported databases: **MySQL / MariaDB** and **PostgreSQL** (maintained versions), with Doctrine ORM 3.5 or later.
 
 The tables and columns of the entities have explicit names, those created by the migrations of the bundle: they do
-not depend on the Doctrine naming strategy of the application.
-
-With Doctrine ORM 2, the lazy ghost objects must be enabled (also set by the Symfony recipe of the DoctrineBundle): the
-entities of the bundle have readonly properties, which the legacy proxies of ORM 2 cannot handle. Without it, the
-container compilation fails with an explicit message. Doctrine ORM 3 always uses lazy ghost (or native lazy) objects.
-
-```yaml
-# config/packages/doctrine.yaml, with Doctrine ORM 2 only
-doctrine:
-    orm:
-        enable_lazy_ghost_objects: true
-```
+not depend on the Doctrine naming strategy of the application. The entities are mapped in XML (`config/doctrine/` of
+the bundle, detected by `auto_mapping` or a mapping with `is_bundle: true` and `type: xml`), and can be extended by
+entities of your application, e.g. to add fields: see [override the entities](reference/10-entities.md).
 
 The bundle registers its own Doctrine migrations (`CleverAge\UiProcessBundle\Migrations`). Run them, then create a
 first user:
@@ -170,14 +161,14 @@ The bundle works without configuration. Every option is described in
 [bundle configuration](reference/01-bundle_configuration.md):
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     security:
         roles: ['ROLE_ADMIN']
     logs:
         store_in_database: true
-        database_level: Info # Debug on dev environment
-        file_level: Info # Debug on dev environment
+        database_level: ~ # Debug on dev environment, else Info
+        file_level: ~ # Debug on dev environment, else Info
         report_increment_level: Warning
         database_max_days: ~ # Log retention, see the cleverage:ui-process:purge-logs command
         file_max_days: ~
@@ -189,7 +180,7 @@ The way each process is displayed and launched from the UI is configured in the 
 `options.ui` (see [process UI options](reference/02-process_ui_options.md)):
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.import_products:
             entry_point: read

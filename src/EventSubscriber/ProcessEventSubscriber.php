@@ -29,11 +29,15 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 final readonly class ProcessEventSubscriber
 {
+    /**
+     * @param class-string<ProcessExecution> $processExecutionClass the configured class of the process executions
+     */
     public function __construct(
         private ProcessHandler $processHandler,
         private DoctrineProcessHandler $doctrineProcessHandler,
         private ProcessExecutionManager $processExecutionManager,
         private ?EventDispatcherInterface $eventDispatcher = null,
+        private string $processExecutionClass = ProcessExecution::class,
     ) {
     }
 
@@ -43,7 +47,7 @@ final readonly class ProcessEventSubscriber
             $this->processHandler->setFilename(\sprintf('%s/%s.log', $event->getProcessCode(), Uuid::v4()));
         }
         if (!$this->processExecutionManager->getCurrentProcessExecution() instanceof ProcessExecution) {
-            $processExecution = new ProcessExecution(
+            $processExecution = new $this->processExecutionClass(
                 $event->getProcessCode(),
                 basename((string) $this->processHandler->getFilename()),
                 $event->getProcessContext()

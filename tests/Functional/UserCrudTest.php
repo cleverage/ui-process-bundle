@@ -20,13 +20,12 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
 use CleverAge\UiProcessBundle\Form\LaunchFormOptionsResolver;
@@ -36,7 +35,6 @@ use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use CleverAge\UiProcessBundle\Monolog\Handler\DoctrineProcessHandler;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Twig\Extension\LogLevelExtension;
 use CleverAge\UiProcessBundle\Twig\Extension\MD5Extension;
@@ -55,26 +53,24 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(ProcessExecutionExtension::class)]
 #[UsesClass(ProcessExtension::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
 #[UsesClass(LaunchFormOptionsResolver::class)]
 #[UsesClass(ProcessContextType::class)]
 #[UsesClass(LaunchType::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
 #[UsesClass(LogRecordCrudController::class)]
 #[UsesClass(ProcessExecutionCrudController::class)]
 #[UsesClass(ProcessScheduleCrudController::class)]
-#[UsesClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(Configuration::class)]
 #[UsesClass(ProcessEventSubscriber::class)]
 #[UsesClass(ProcessConfigurationsManager::class)]
 #[UsesClass(ProcessExecutionRepository::class)]
 #[UsesClass(DoctrineProcessHandler::class)]
 #[UsesClass(ProcessHandler::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class UserCrudTest extends FunctionalTestCase
 {
     public function testIndex(): void
@@ -150,16 +146,7 @@ class UserCrudTest extends FunctionalTestCase
     {
         $admin = $this->login(['ROLE_ADMIN']);
 
-        $crawler = $this->client->request('GET', '/process/user/'.$admin->getId().'/edit');
-        self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('a[href*="generate-token"]'));
-
-        $this->client->request('GET', '/process/user/'.$admin->getId().'/generate-token');
-        self::assertResponseRedirects();
-        self::assertStringContainsString('/process/user/'.$admin->getId().'/edit', (string) $this->client->getResponse()->headers->get('Location'));
-        $crawler = $this->client->followRedirect();
-        $token = $this->getGeneratedToken($crawler->filter('.alert-success')->text());
-        // 32 hexadecimal characters, as before
+        $token = $this->generateTokenInTheUi($admin);
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $token);
         $this->getEntityManager()->clear();
         // Only the hash of the token is stored
@@ -175,9 +162,9 @@ class UserCrudTest extends FunctionalTestCase
         $user = $this->login();
         $other = $this->createUser('other@example.com');
 
-        $this->client->request('GET', '/process/user/'.$other->getId().'/generate-token');
+        $this->client->request('POST', '/process/user/'.$other->getId().'/generate-token');
         self::assertResponseStatusCodeSame(403);
-        $this->client->request('GET', '/process/user/'.$user->getId().'/generate-token');
+        $this->client->request('POST', '/process/user/'.$user->getId().'/generate-token');
         self::assertResponseStatusCodeSame(403);
 
         $this->getEntityManager()->clear();
@@ -188,7 +175,48 @@ class UserCrudTest extends FunctionalTestCase
     {
         $this->login(['ROLE_ADMIN']);
 
-        $this->client->request('GET', '/process/user/999999/generate-token');
+        $this->client->request('POST', '/process/user/999999/generate-token');
         self::assertResponseStatusCodeSame(404);
+    }
+
+    /**
+     * The token is replaced only by a POST request with a valid CSRF token (e.g. not by a link or an image).
+     */
+    public function testGenerateTokenRequiresAPostRequestWithACsrfToken(): void
+    {
+        $admin = $this->login(['ROLE_ADMIN']);
+        $url = '/process/user/'.$admin->getId().'/generate-token';
+
+        $this->client->request('GET', $url);
+        self::assertResponseStatusCodeSame(405);
+
+        $this->client->request('POST', $url);
+        self::assertResponseStatusCodeSame(403);
+
+        $this->client->request('POST', $url.'?csrfToken=invalid');
+        self::assertResponseStatusCodeSame(403);
+
+        $this->getEntityManager()->clear();
+        self::assertNull($this->getEntityManager()->find(User::class, $admin->getId())?->getToken());
+    }
+
+    /**
+     * The CSRF token is generated per user: the one of the edit page of a user does not replace the token of another.
+     */
+    public function testGenerateTokenCsrfTokenIsPerUser(): void
+    {
+        $admin = $this->login(['ROLE_ADMIN']);
+        $other = $this->createUser('other@example.com');
+
+        $crawler = $this->client->request('GET', '/process/user/'.$admin->getId().'/edit');
+        $action = (string) $crawler->filter('form[action*="generate-token"]')->attr('action');
+        parse_str((string) parse_url($action, \PHP_URL_QUERY), $query);
+        self::assertIsString($query['csrfToken'] ?? null);
+
+        $this->client->request('POST', '/process/user/'.$other->getId().'/generate-token?csrfToken='.urlencode($query['csrfToken']));
+        self::assertResponseStatusCodeSame(403);
+
+        $this->getEntityManager()->clear();
+        self::assertNull($this->getEntityManager()->find(User::class, $other->getId())?->getToken());
     }
 }

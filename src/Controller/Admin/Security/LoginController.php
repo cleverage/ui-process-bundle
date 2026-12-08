@@ -16,6 +16,7 @@ namespace CleverAge\UiProcessBundle\Controller\Admin\Security;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 /**
@@ -23,6 +24,15 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
  */
 class LoginController extends AbstractController
 {
+    /**
+     * @param ?CsrfTokenManagerInterface $csrfTokenManager Null without the CSRF protection of the framework
+     *                                                     ("framework.csrf_protection: false", not supported by the
+     *                                                     other pages of the UI): the login page is still displayed
+     */
+    public function __construct(private readonly ?CsrfTokenManagerInterface $csrfTokenManager = null)
+    {
+    }
+
     #[Route('/process/login', name: 'cleverage_ui_process_login')]
     public function __invoke(AuthenticationUtils $authenticationUtils): Response
     {
@@ -33,6 +43,9 @@ class LoginController extends AbstractController
                 'target_path' => $this->generateUrl('cleverage_ui_process'),
                 'error' => $authenticationUtils->getLastAuthenticationError(),
                 'last_username' => $authenticationUtils->getLastUsername(),
+                // Token id checked by the form_login authenticator (enable_csrf, see
+                // CleverAgeUiProcessBundle::configureSecurity()); the template renders the field when it is not null
+                'csrf_token_intention' => $this->csrfTokenManager instanceof CsrfTokenManagerInterface ? 'authenticate' : null,
             ]
         );
     }

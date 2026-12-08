@@ -22,13 +22,12 @@ use CleverAge\UiProcessBundle\Controller\Admin\ProcessDashboardController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessExecutionCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\ProcessScheduleCrudController;
 use CleverAge\UiProcessBundle\Controller\Admin\UserCrudController;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\User;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
 use CleverAge\UiProcessBundle\Form\ContextValueNormalizer;
@@ -42,7 +41,6 @@ use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
 use CleverAge\UiProcessBundle\Monolog\Handler\DoctrineProcessHandler;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Tests\Form\Fixtures\Entity;
 use CleverAge\UiProcessBundle\Tests\Form\Fixtures\PureEnum;
@@ -79,9 +77,8 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 #[UsesClass(ProcessExecutionExtensionRuntime::class)]
 #[UsesClass(ProcessExtensionRuntime::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
 #[UsesClass(MonologFilterLevelPass::class)]
@@ -89,14 +86,13 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 #[UsesClass(ProcessExecutionCrudController::class)]
 #[UsesClass(ProcessScheduleCrudController::class)]
 #[UsesClass(UserCrudController::class)]
-#[UsesClass(CleverAgeUiProcessExtension::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(Configuration::class)]
 #[UsesClass(ProcessEventSubscriber::class)]
 #[UsesClass(DoctrineProcessHandler::class)]
 #[UsesClass(ProcessHandler::class)]
 #[UsesClass(ProcessExecutionManager::class)]
 #[UsesClass(\CleverAge\UiProcessBundle\Form\ContextValueException::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class LaunchActionTest extends FunctionalTestCase
 {
     public function testLaunchWithoutForm(): void
@@ -183,34 +179,31 @@ class LaunchActionTest extends FunctionalTestCase
 
     public function testLaunchWithForm(): void
     {
-        // The process uses the deprecated UI options of the launch form
-        $this->collectDeprecations(function (): void {
-            $this->login();
+        $this->login();
 
-            $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form');
+        $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form');
 
-            self::assertResponseIsSuccessful();
-            self::assertSame([], $this->getDispatchedMessages());
-            // Default values of the UI options
-            self::assertSame('default input', $crawler->filter('input[name="launch[input]"]')->attr('value'));
-            self::assertSame('key1', $crawler->filter('input[name="launch[context][extra][0][key]"]')->attr('value'));
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->getDispatchedMessages());
+        // Default values of the UI options
+        self::assertSame('default input', $crawler->filter('input[name="launch[input]"]')->attr('value'));
+        self::assertSame('value1', $crawler->filter('input[name="launch[context][key1]"]')->attr('value'));
 
-            $form = $crawler->selectButton('Launch')->form();
-            /** @var array<string, array<string, mixed>> $values */
-            $values = $form->getPhpValues();
-            $values['launch']['input'] = 'my input';
-            $values['launch']['context'] = ['extra' => [['key' => 'key1', 'value' => 'value1'], ['key' => 'key2', 'value' => 'value2']]];
-            $this->client->request($form->getMethod(), $form->getUri(), $values);
+        $form = $crawler->selectButton('Launch')->form();
+        /** @var array<string, array<string, mixed>> $values */
+        $values = $form->getPhpValues();
+        $values['launch']['input'] = 'my input';
+        $values['launch']['context'] = ['key1' => 'value1', 'extra' => [['key' => 'key2', 'value' => 'value2']]];
+        $this->client->request($form->getMethod(), $form->getUri(), $values);
 
-            self::assertResponseRedirects();
-            $messages = $this->getDispatchedMessages();
-            self::assertCount(1, $messages);
-            self::assertSame('test.form', $messages[0]->code);
-            self::assertSame('my input', $messages[0]->input);
-            // A text input is never deleted, even when it is a file of the upload directory
-            self::assertFalse($messages[0]->deleteInput);
-            self::assertSame(['execution_user' => 'user@example.com', 'key1' => 'value1', 'key2' => 'value2'], $messages[0]->context);
-        });
+        self::assertResponseRedirects();
+        $messages = $this->getDispatchedMessages();
+        self::assertCount(1, $messages);
+        self::assertSame('test.form', $messages[0]->code);
+        self::assertSame('my input', $messages[0]->input);
+        // A text input is never deleted, even when it is a file of the upload directory
+        self::assertFalse($messages[0]->deleteInput);
+        self::assertSame(['execution_user' => 'user@example.com', 'key1' => 'value1', 'key2' => 'value2'], $messages[0]->context);
     }
 
     public function testLaunchWithDeclaredFields(): void
@@ -238,40 +231,37 @@ class LaunchActionTest extends FunctionalTestCase
 
     public function testLaunchWithFileUpload(): void
     {
-        // The process uses the deprecated UI options of the launch form
-        $this->collectDeprecations(function (): void {
-            $this->login();
-            $file = tempnam(sys_get_temp_dir(), 'upload');
-            file_put_contents((string) $file, 'line1');
+        $this->login();
+        $file = tempnam(sys_get_temp_dir(), 'upload');
+        file_put_contents((string) $file, 'line1');
 
-            // test.upload has no "default" UI option: the form must be displayed with empty default values
-            $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.upload');
-            self::assertResponseIsSuccessful();
-            self::assertCount(0, $crawler->filter('input[name^="launch[context]"]'));
-            self::assertCount(1, $crawler->filter('input[type="file"][name="launch[input]"]'));
+        // test.upload has no default value: the form must be displayed with empty default values
+        $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.upload');
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('input[name^="launch[context]"]'));
+        self::assertCount(1, $crawler->filter('input[type="file"][name="launch[input]"]'));
 
-            $form = $crawler->selectButton('Launch')->form();
-            $this->client->request(
-                $form->getMethod(),
-                $form->getUri(),
-                $form->getPhpValues(),
-                ['launch' => ['input' => new UploadedFile((string) $file, 'data.csv', 'text/csv', null, true)]]
-            );
+        $form = $crawler->selectButton('Launch')->form();
+        $this->client->request(
+            $form->getMethod(),
+            $form->getUri(),
+            $form->getPhpValues(),
+            ['launch' => ['input' => new UploadedFile((string) $file, 'data.csv', 'text/csv', null, true)]]
+        );
 
-            self::assertResponseRedirects();
-            $messages = $this->getDispatchedMessages();
-            self::assertCount(1, $messages);
-            // The file is saved in the upload directory, its path is the process input
-            self::assertIsString($messages[0]->input);
-            self::assertStringEndsWith('.csv', $messages[0]->input);
-            $uploadDirectory = static::getContainer()->getParameter('cleverage_ui_process.upload_directory');
-            self::assertIsString($uploadDirectory);
-            self::assertStringStartsWith($uploadDirectory.'/', $messages[0]->input);
-            self::assertSame('line1', file_get_contents($messages[0]->input));
-            // Deleted once executed by the Messenger handler
-            self::assertTrue($messages[0]->deleteInput);
-            unlink((string) $file);
-        });
+        self::assertResponseRedirects();
+        $messages = $this->getDispatchedMessages();
+        self::assertCount(1, $messages);
+        // The file is saved in the upload directory, its path is the process input
+        self::assertIsString($messages[0]->input);
+        self::assertStringEndsWith('.csv', $messages[0]->input);
+        $uploadDirectory = static::getContainer()->getParameter('cleverage_ui_process.upload_directory');
+        self::assertIsString($uploadDirectory);
+        self::assertStringStartsWith($uploadDirectory.'/', $messages[0]->input);
+        self::assertSame('line1', file_get_contents($messages[0]->input));
+        // Deleted once executed by the Messenger handler
+        self::assertTrue($messages[0]->deleteInput);
+        unlink((string) $file);
     }
 
     /**
@@ -280,29 +270,26 @@ class LaunchActionTest extends FunctionalTestCase
     #[DataProvider('provideClientNames')]
     public function testLaunchWithFileUploadKeepsASafeExtension(string $clientName, string $expectedSuffix): void
     {
-        // The process uses the deprecated UI options of the launch form
-        $this->collectDeprecations(function () use ($clientName, $expectedSuffix): void {
-            $this->login();
-            $file = tempnam(sys_get_temp_dir(), 'upload');
-            file_put_contents((string) $file, 'line1');
-            $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.upload');
-            $form = $crawler->selectButton('Launch')->form();
+        $this->login();
+        $file = tempnam(sys_get_temp_dir(), 'upload');
+        file_put_contents((string) $file, 'line1');
+        $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.upload');
+        $form = $crawler->selectButton('Launch')->form();
 
-            $this->client->request(
-                $form->getMethod(),
-                $form->getUri(),
-                $form->getPhpValues(),
-                ['launch' => ['input' => new UploadedFile((string) $file, $clientName, 'text/csv', null, true)]]
-            );
-            unlink((string) $file);
+        $this->client->request(
+            $form->getMethod(),
+            $form->getUri(),
+            $form->getPhpValues(),
+            ['launch' => ['input' => new UploadedFile((string) $file, $clientName, 'text/csv', null, true)]]
+        );
+        unlink((string) $file);
 
-            self::assertResponseRedirects();
-            $messages = $this->getDispatchedMessages();
-            self::assertCount(1, $messages);
-            self::assertIsString($messages[0]->input);
-            self::assertMatchesRegularExpression('#/[0-9a-f-]{36}'.preg_quote($expectedSuffix, '#').'$#', $messages[0]->input);
-            self::assertSame('line1', file_get_contents($messages[0]->input));
-        });
+        self::assertResponseRedirects();
+        $messages = $this->getDispatchedMessages();
+        self::assertCount(1, $messages);
+        self::assertIsString($messages[0]->input);
+        self::assertMatchesRegularExpression('#/[0-9a-f-]{36}'.preg_quote($expectedSuffix, '#').'$#', $messages[0]->input);
+        self::assertSame('line1', file_get_contents($messages[0]->input));
     }
 
     /**
@@ -323,80 +310,70 @@ class LaunchActionTest extends FunctionalTestCase
      */
     public function testContextRowWithoutKey(): void
     {
-        // The process uses the deprecated UI options of the launch form
-        $this->collectDeprecations(function (): void {
-            $this->login();
+        $this->login();
 
-            $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form_constraints');
-            self::assertResponseIsSuccessful();
-            $form = $crawler->selectButton('Launch')->form();
-            /** @var array<string, array<string, mixed>> $values */
-            $values = $form->getPhpValues();
-            $values['launch']['context'] = ['extra' => [['key' => 'key1', 'value' => 'value1'], ['key' => '', 'value' => 'value2']]];
-            $this->client->request($form->getMethod(), $form->getUri(), $values);
+        $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form_constraints');
+        self::assertResponseIsSuccessful();
+        $form = $crawler->selectButton('Launch')->form();
+        /** @var array<string, array<string, mixed>> $values */
+        $values = $form->getPhpValues();
+        $values['launch']['context'] = ['extra' => [['key' => 'key1', 'value' => 'value1'], ['key' => '', 'value' => 'value2']]];
+        $this->client->request($form->getMethod(), $form->getUri(), $values);
 
-            // The form is displayed again with the error (LaunchAction renders an invalid form with a 200)
-            self::assertResponseIsSuccessful();
-            self::assertSelectorTextContains('.invalid-feedback', 'This value should not be blank.');
-            self::assertSame([], $this->getDispatchedMessages());
-        });
+        // The form is displayed again with the error (LaunchAction renders an invalid form with a 200)
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.invalid-feedback', 'This value should not be blank.');
+        self::assertSame([], $this->getDispatchedMessages());
     }
 
     /**
-     * The deprecated format is unchanged: same initial values, same dispatched input and context (only the HTML names
-     * of the free rows change, "launch[context][extra][N]").
+     * The launch form submitted with its initial values: the default values of the input and of the context keys.
      */
-    public function testDeprecatedFormatIsUnchanged(): void
+    public function testInitialValues(): void
     {
-        // The process uses the deprecated UI options of the launch form
-        $this->collectDeprecations(function (): void {
-            $this->login();
+        $this->login();
 
-            $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form');
-            self::assertResponseIsSuccessful();
-            self::assertSame('value1', $crawler->filter('input[name="launch[context][extra][0][value]"]')->attr('value'));
-            self::assertCount(0, $crawler->filter('[name^="launch[context][0]"]'));
+        $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form');
+        self::assertResponseIsSuccessful();
+        self::assertSame('value1', $crawler->filter('input[name="launch[context][key1]"]')->attr('value'));
+        self::assertCount(0, $crawler->filter('[name^="launch[context][extra]"]'));
 
-            // Submitted with its initial values
-            $form = $crawler->selectButton('Launch')->form();
-            $this->client->request($form->getMethod(), $form->getUri(), $form->getPhpValues());
+        // Submitted with its initial values
+        $form = $crawler->selectButton('Launch')->form();
+        $this->client->request($form->getMethod(), $form->getUri(), $form->getPhpValues());
 
-            self::assertResponseRedirects();
-            $messages = $this->getDispatchedMessages();
-            self::assertCount(1, $messages);
-            self::assertSame('default input', $messages[0]->input);
-            self::assertSame(['execution_user' => 'user@example.com', 'key1' => 'value1'], $messages[0]->context);
-        });
+        self::assertResponseRedirects();
+        $messages = $this->getDispatchedMessages();
+        self::assertCount(1, $messages);
+        self::assertSame('default input', $messages[0]->input);
+        self::assertSame(['execution_user' => 'user@example.com', 'key1' => 'value1'], $messages[0]->context);
     }
 
     /**
-     * The deprecated global "constraints" option still applies to the free rows of the context.
+     * The global "form.constraints" option applies to the free rows of the context.
      */
-    public function testDeprecatedConstraintsOnTheFreeContext(): void
+    public function testFormConstraintsOnTheFreeContext(): void
     {
-        // The process uses the deprecated UI options of the launch form
-        $this->collectDeprecations(function (): void {
-            $this->login();
+        $this->login();
 
-            $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form_constraints');
-            self::assertResponseIsSuccessful();
-            $form = $crawler->selectButton('Launch')->form();
-            /** @var array<string, array<string, mixed>> $values */
-            $values = $form->getPhpValues();
+        $crawler = $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form_constraints');
+        self::assertResponseIsSuccessful();
+        $form = $crawler->selectButton('Launch')->form();
+        /** @var array<string, array<string, mixed>> $values */
+        $values = $form->getPhpValues();
 
-            $values['launch']['context'] = ['extra' => [['key' => 'key1', 'value' => '']]];
-            $this->client->request($form->getMethod(), $form->getUri(), $values);
-            self::assertResponseIsSuccessful();
-            self::assertSelectorTextContains('.invalid-feedback', 'This value should not be blank.');
-            self::assertSame([], $this->getDispatchedMessages());
+        $values['launch']['context'] = ['extra' => [['key' => 'key1', 'value' => '']]];
+        $this->client->request($form->getMethod(), $form->getUri(), $values);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.invalid-feedback', 'This value should not be blank.');
+        self::assertSame([], $this->getDispatchedMessages());
 
-            $values['launch']['context'] = ['extra' => [['key' => 'key1', 'value' => 'value1']]];
-            $this->client->request($form->getMethod(), $form->getUri(), $values);
-            self::assertResponseRedirects();
-            $messages = $this->getDispatchedMessages();
-            self::assertCount(1, $messages);
-            self::assertSame(['execution_user' => 'user@example.com', 'key1' => 'value1'], $messages[0]->context);
-        });
+        $values['launch']['context'] = ['extra' => [['key' => 'key1', 'value' => 'value1']]];
+        $this->client->request($form->getMethod(), $form->getUri(), $values);
+        self::assertResponseRedirects();
+        $messages = $this->getDispatchedMessages();
+        self::assertCount(1, $messages);
+        self::assertSame(['execution_user' => 'user@example.com', 'key1' => 'value1'], $messages[0]->context);
     }
 
     public function testInvalidChoice(): void
@@ -772,26 +749,6 @@ class LaunchActionTest extends FunctionalTestCase
         self::assertSame([], $this->getDispatchedMessages());
     }
 
-    /**
-     * The UI options are resolved once per launch request: the deprecations of the old format are triggered once.
-     */
-    public function testDeprecationsOfTheLaunchForm(): void
-    {
-        $this->login();
-
-        $deprecations = $this->collectDeprecations(fn () => $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form'));
-        self::assertResponseIsSuccessful();
-        self::assertSame([
-            'Since cleverage/ui-process-bundle 3.5: The "entrypoint_type" UI option of the process "test.form" is deprecated, use "form.input.type" instead.',
-            'Since cleverage/ui-process-bundle 3.5: The "default" UI option of the process "test.form" is deprecated, use "form.input.default" and "form.context.<key>.default" instead.',
-        ], $deprecations);
-
-        // A process with the "form" UI option triggers no deprecation
-        $deprecations = $this->collectDeprecations(fn () => $this->client->request('GET', '/process?routeName=cleverage_ui_process_launch&process=test.form_fields'));
-        self::assertResponseIsSuccessful();
-        self::assertSame([], $deprecations);
-    }
-
     public function testMissingProcessCode(): void
     {
         $this->login();
@@ -817,17 +774,14 @@ class LaunchActionTest extends FunctionalTestCase
      */
     public function testDirectAccessRedirectsToTheDashboard(): void
     {
-        // The process uses the deprecated UI options of the launch form
-        $this->collectDeprecations(function (): void {
-            $this->login();
+        $this->login();
 
-            $this->client->request('GET', '/process/launch?process=test.form');
+        $this->client->request('GET', '/process/launch?process=test.form');
 
-            self::assertResponseRedirects('/process?routeName=cleverage_ui_process_launch&process=test.form');
-            $crawler = $this->client->followRedirect();
-            self::assertResponseIsSuccessful();
-            self::assertCount(1, $crawler->filter('input[name="launch[input]"]'));
-        });
+        self::assertResponseRedirects('/process?routeName=cleverage_ui_process_launch&process=test.form');
+        $crawler = $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $crawler->filter('input[name="launch[input]"]'));
     }
 
     /**

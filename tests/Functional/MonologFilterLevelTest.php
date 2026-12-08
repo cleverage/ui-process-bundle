@@ -13,15 +13,16 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Tests\Functional;
 
+use CleverAge\UiProcessBundle\CacheWarmer\EntitiesCacheWarmer;
 use CleverAge\UiProcessBundle\CacheWarmer\LaunchFormsCacheWarmer;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
-use CleverAge\UiProcessBundle\DependencyInjection\CleverAgeUiProcessExtension;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CheckDoctrineLazyGhostObjectsPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\CsrfProtectionPass;
+use CleverAge\UiProcessBundle\DependencyInjection\Compiler\EntitiesPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\LoginThrottlingPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\MonologFilterLevelPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadDirectoryParameterPass;
 use CleverAge\UiProcessBundle\DependencyInjection\Compiler\UploadedFileSubscriberPass;
-use CleverAge\UiProcessBundle\DependencyInjection\Configuration;
+use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
+use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Event\ProcessExecutionEndedEvent;
 use CleverAge\UiProcessBundle\EventSubscriber\ProcessEventSubscriber;
@@ -33,7 +34,6 @@ use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use CleverAge\UiProcessBundle\Notifier\ProcessExecutionNotification;
 use CleverAge\UiProcessBundle\Notifier\ProcessExecutionNotifier;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
-use CleverAge\UiProcessBundle\Routing\DeprecatedEasyAdminRouteAliasLoader;
 use CleverAge\UiProcessBundle\StopChecker\ProcessExecutionStopChecker;
 use Monolog\Handler\FilterHandler;
 use Monolog\Level;
@@ -46,18 +46,14 @@ use PHPUnit\Framework\Attributes\UsesClass;
  * for the records none of them writes.
  */
 #[CoversClass(MonologFilterLevelPass::class)]
-#[UsesClass(CleverAgeUiProcessExtension::class)]
 #[UsesClass(ProcessExecutionRepository::class)]
 #[UsesClass(LaunchFormsCacheWarmer::class)]
 #[UsesClass(ProcessExecutionNotifier::class)]
 #[UsesClass(ProcessExecutionEndedEvent::class)]
 #[UsesClass(CleverAgeUiProcessBundle::class)]
-#[UsesClass(CheckDoctrineLazyGhostObjectsPass::class)]
-#[UsesClass(UploadDirectoryParameterPass::class)]
+#[UsesClass(CsrfProtectionPass::class)]
 #[UsesClass(LoginThrottlingPass::class)]
 #[UsesClass(UploadedFileSubscriberPass::class)]
-#[UsesClass(DeprecatedEasyAdminRouteAliasLoader::class)]
-#[UsesClass(Configuration::class)]
 #[UsesClass(ProcessExecution::class)]
 #[UsesClass(ProcessEventSubscriber::class)]
 #[UsesClass(ProcessConfigurationsManager::class)]
@@ -67,13 +63,17 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[UsesClass(NotificationTrigger::class)]
 #[UsesClass(ProcessExecutionNotification::class)]
 #[UsesClass(ProcessExecutionStopChecker::class)]
+#[UsesClass(EntitiesCacheWarmer::class)]
+#[UsesClass(EntitiesPass::class)]
+#[UsesClass(EntityClasses::class)]
+#[UsesClass(OverridableEntitiesDriver::class)]
 class MonologFilterLevelTest extends FunctionalTestCase
 {
     public function testTheFiltersAcceptTheLevelOfTheirHandler(): void
     {
         self::assertSame(['pb_ui_file' => Level::Info, 'pb_ui_orm' => Level::Info], $this->getFilterMinimumLevels());
 
-        $this->createTestClient(['clever_age_ui_process' => ['logs' => ['file_level' => 'Notice', 'database_level' => 'error']]]);
+        $this->createTestClient(['cleverage_ui_process' => ['logs' => ['file_level' => 'Notice', 'database_level' => 'error']]]);
         self::assertSame(['pb_ui_file' => Level::Notice, 'pb_ui_orm' => Level::Error], $this->getFilterMinimumLevels());
     }
 

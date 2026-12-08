@@ -14,13 +14,10 @@ declare(strict_types=1);
 namespace CleverAge\UiProcessBundle\Tests\App;
 
 use CleverAge\ProcessBundle\CleverAgeProcessBundle;
-use CleverAge\ProcessBundle\Registry\TaskRegistry;
-use CleverAge\ProcessBundle\Task\DummyTask;
-use CleverAge\ProcessBundle\Task\File\FileReaderTask;
 use CleverAge\UiProcessBundle\CleverAgeUiProcessBundle;
+use Composer\InstalledVersions;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Doctrine\Bundle\MigrationsBundle\DoctrineMigrationsBundle;
-use Doctrine\ORM\Proxy\ProxyFactory;
 use EasyCorp\Bundle\EasyAdminBundle\EasyAdminBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -41,14 +38,48 @@ class TestKernel extends Kernel
     use MicroKernelTrait;
 
     /**
-     * Service of the tasks used by config/processes.yaml, by code.
+     * Configuration overriding the entities of the bundle with the ones of tests/App/Entity, mapped in the default
+     * entity manager (also used by the CI, see bin/console).
      */
-    private const TASK_SERVICES = [
-        'dummy' => DummyTask::class,
-        'file_reader' => FileReaderTask::class,
+    public const array OVERRIDE_ENTITIES = [
+        'cleverage_ui_process' => [
+            'entities' => [
+                'user' => ['class' => Entity\User::class],
+                'process_execution' => ['class' => Entity\ProcessExecution::class],
+                'log_record' => ['class' => Entity\LogRecord::class],
+                'process_schedule' => ['class' => Entity\ProcessSchedule::class],
+            ],
+        ],
+        'doctrine' => [
+            'orm' => [
+                'mappings' => [
+                    'TestEntities' => [
+                        'type' => 'attribute',
+                        'is_bundle' => false,
+                        'dir' => '%kernel.project_dir%/Entity',
+                        'prefix' => 'CleverAge\\UiProcessBundle\\Tests\\App\\Entity',
+                    ],
+                ],
+            ],
+        ],
     ];
 
     private static ?string $runDir = null;
+
+    /**
+     * The configuration overriding the entities (OVERRIDE_ENTITIES), with additional configuration.
+     *
+     * @param array<string, array<mixed>> $config
+     *
+     * @return array<string, array<mixed>>
+     */
+    public static function overrideEntities(array $config = []): array
+    {
+        /** @var array<string, array<mixed>> $merged */
+        $merged = array_merge_recursive(self::OVERRIDE_ENTITIES, $config);
+
+        return $merged;
+    }
 
     /**
      * @param array<string, array<mixed>> $config Additional configuration, by extension alias
@@ -94,22 +125,16 @@ class TestKernel extends Kernel
     protected function configureContainer(\Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator $container): void
     {
         $container->import(__DIR__.'/config/packages.yaml');
-        $container->extension('clever_age_process', $this->getProcessConfigurations());
-        if (Kernel::VERSION_ID >= 70300) {
-            // Not setting it is deprecated since Symfony 7.3: its default value changes in 8.0
-            $container->extension('framework', ['property_info' => ['with_constructor_extractor' => true]]);
-        } else {
-            // Symfony 6.4 calls User::eraseCredentials(), marked #[\Deprecated] for Symfony 7.3 (deprecation since PHP 8.4)
-            $container->extension('security', ['erase_credentials' => false]);
+        $container->extension('cleverage_process', $this->getProcessConfigurations());
+        // Not setting it is deprecated since Symfony 7.3: its default value changes in 8.0
+        $container->extension('framework', ['property_info' => ['with_constructor_extractor' => true]]);
+        // DoctrineBundle 2 on PHP 8.4+ (lowest dependencies): native lazy objects, as configured by the Symfony recipe,
+        // the lazy ghost proxies are deprecated by symfony/var-exporter 7.3 (always native with DoctrineBundle 3)
+        if (\PHP_VERSION_ID >= 80400 && str_starts_with(InstalledVersions::getVersion('doctrine/doctrine-bundle') ?? '', '2.')) {
+            $container->extension('doctrine', ['orm' => ['enable_native_lazy_objects' => true]]);
         }
         foreach ($this->config as $alias => $config) {
             $container->extension($alias, $config);
-        }
-        // Doctrine ORM 2 (lowest dependencies): lazy ghost proxies, as configured by the Symfony recipe, the legacy
-        // proxies cannot unset the readonly properties of the entities (ProcessExecution::$code...), see
-        // CheckDoctrineLazyGhostObjectsPass
-        if (method_exists(ProxyFactory::class, 'resetUninitializedProxy')) {
-            $container->extension('doctrine', ['orm' => ['enable_lazy_ghost_objects' => true]]);
         }
     }
 
@@ -119,27 +144,15 @@ class TestKernel extends Kernel
     }
 
     /**
-     * The processes of config/processes.yaml, whose tasks are referenced by code (task: <code>): by their service with
-     * cleverage/process-bundle < 5.4.
+     * The processes of config/processes.yaml.
      *
      * @return array<string, mixed>
      */
     private function getProcessConfigurations(): array
     {
-        /** @var array{configurations: array<string, array{tasks: array<string, array<string, mixed>>}>} $configurations */
+        /** @var array<string, mixed> $configurations */
         // PARSE_CONSTANT: enum cases given with the "!php/enum" tag
         $configurations = Yaml::parseFile(__DIR__.'/config/processes.yaml', Yaml::PARSE_CONSTANT);
-        if (class_exists(TaskRegistry::class)) {
-            return $configurations;
-        }
-        foreach ($configurations['configurations'] as $processCode => $process) {
-            foreach ($process['tasks'] as $taskCode => $task) {
-                \assert(\is_string($task['task']) && isset(self::TASK_SERVICES[$task['task']]));
-                $task['service'] = '@'.self::TASK_SERVICES[$task['task']];
-                unset($task['task']);
-                $configurations['configurations'][$processCode]['tasks'][$taskCode] = $task;
-            }
-        }
 
         return $configurations;
     }

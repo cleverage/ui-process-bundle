@@ -6,7 +6,7 @@ without any deployment.
 
 ```yaml
 # config/packages/process/app.purge_authors.yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.purge_authors:
             description: 'Remove the authors with a given lastname, and their books'
@@ -24,7 +24,7 @@ clever_age_process:
                 read:
                     task: doctrine_reader
                     options:
-                        class_name: 'App\Entity\Author'
+                        class: 'App\Entity\Author'
                         criteria:
                             lastname: '{{ lastname }}' # Contextualized option, set by the schedule
                     outputs: [log, remove]

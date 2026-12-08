@@ -34,8 +34,8 @@ use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 final readonly class LoginThrottlingPass implements CompilerPassInterface
 {
     /** Listener of the login throttling of a firewall, see Symfony LoginThrottlingFactory */
-    private const LISTENER_PREFIX = 'security.listener.login_throttling.';
-    private const AUTHENTICATOR = 'cleverage_ui_process.security.http_process_execution_authenticator';
+    private const string LISTENER_PREFIX = 'security.listener.login_throttling.';
+    private const string AUTHENTICATOR = 'cleverage_ui_process.security.http_process_execution_authenticator';
 
     public function process(ContainerBuilder $container): void
     {

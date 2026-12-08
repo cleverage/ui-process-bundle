@@ -1,3 +1,6 @@
+# Stays on PHP 8.5 until a pcov release builds on PHP 8.6 (1.0.12 does not, krakjoe/pcov#134) and PHP-CS-Fixer supports
+# it (PHP-CS-Fixer/PHP-CS-Fixer#9954). The php:8.6 images no longer ship mbstring: install it with oniguruma-dev,
+# without deleting oniguruma afterwards (libonig is needed at runtime).
 FROM php:8.5-fpm-alpine
 
 ARG UID
@@ -24,6 +27,13 @@ RUN apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers \
     && cd /tmp/pcov-1.0.12 && phpize && ./configure && make -j"$(nproc)" && make install \
     && docker-php-ext-enable pcov \
     && cd / && rm -rf /tmp/pcov-1.0.12 && apk del .build-deps
+
+# PDO drivers of the supported databases, MySQL / MariaDB and PostgreSQL (SQLite is only the default database of the
+# test suite), to run the migrations on them as the CI does (libpq kept at runtime)
+RUN apk add --no-cache libpq \
+    && apk add --no-cache --virtual .pdo-build-deps postgresql-dev \
+    && docker-php-ext-install pdo_mysql pdo_pgsql \
+    && apk del .pdo-build-deps
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

@@ -18,7 +18,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * The "pb_ui_file_filter" and "pb_ui_orm_filter" Monolog handlers of the bundle (filtering the channels, see
- * CleverAgeUiProcessExtension::configureMonolog()) accept the level of the handler they wrap ("file_level",
+ * CleverAgeUiProcessBundle::configureMonolog()) accept the level of the handler they wrap ("file_level",
  * "database_level"), instead of every level: the logger then runs its processors only for the records one of them
  * writes (e.g. not for the debug records of every task execution with the default "Info" level).
  *
@@ -30,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 final readonly class MonologFilterLevelPass implements CompilerPassInterface
 {
     /** Filter handler => wrapped handler of the bundle */
-    public const FILTERS = [
+    public const array FILTERS = [
         'monolog.handler.pb_ui_file_filter' => 'cleverage_ui_process.monolog_handler.process',
         'monolog.handler.pb_ui_orm_filter' => 'cleverage_ui_process.monolog_handler.doctrine_process',
     ];

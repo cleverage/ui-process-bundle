@@ -32,8 +32,8 @@ The `email` channel requires `symfony/mailer` (and its `MAILER_DSN`).
 Enable the notifications for every process, with the default statuses (`failed`, `finish_with_report`):
 
 ```yaml
-# config/packages/clever_age_ui_process.yaml
-clever_age_ui_process:
+# config/packages/cleverage_ui_process.yaml
+cleverage_ui_process:
     notification:
         enabled: true
 ```
@@ -42,7 +42,7 @@ Then override it for the processes needing it:
 
 ```yaml
 # config/packages/process/app.daily_import.yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.daily_import:
             options:

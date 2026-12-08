@@ -25,8 +25,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final readonly class UploadedFileSubscriberPass implements CompilerPassInterface
 {
-    public const SUBSCRIBER = 'cleverage_ui_process.event_subscriber.uploaded_file';
-    public const FAILURE_LISTENER = 'messenger.failure.send_failed_message_to_failure_transport_listener';
+    public const string SUBSCRIBER = 'cleverage_ui_process.event_subscriber.uploaded_file';
+    public const string FAILURE_LISTENER = 'messenger.failure.send_failed_message_to_failure_transport_listener';
 
     public function process(ContainerBuilder $container): void
     {
@@ -36,7 +36,7 @@ final readonly class UploadedFileSubscriberPass implements CompilerPassInterface
 
         $failureListenerArguments = $container->getDefinition(self::FAILURE_LISTENER)->getArguments();
         $subscriber = $container->getDefinition(self::SUBSCRIBER)->setArgument(1, $failureListenerArguments[0] ?? null);
-        // Failure transport names by transport name: since Symfony 6.4.34 / 7.4.6 / 8.0.6
+        // Failure transport names by transport name: since Symfony 7.4.6 / 8.0.6
         if (\array_key_exists(2, $failureListenerArguments)) {
             $subscriber->setArgument(2, $failureListenerArguments[2]);
         }
