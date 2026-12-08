@@ -1,6 +1,9 @@
 Latest
 ------
 
+v4.0
+------
+
 ## BC breaks
 * [#211](https://github.com/cleverage/ui-process-bundle/issues/211) Remove the code deprecated in 3.x: the former route names (`config/routes/deprecated_aliases.yaml`, `DeprecatedEasyAdminRouteAliasLoader`), the `upload_directory` parameter (`UploadDirectoryParameterPass`), the Twig functions and filter without the `cleverage_ui_process_` prefix, `LogRecord::contextIsEmpty()`, the `$translator` argument of `ProcessExecutionCrudController` and the `entrypoint_type`, `default` and `constraints` UI options (a process still using one of them fails with a message naming its replacement) are removed; `CleverAgeUiProcessBundle`, `ProcessExecutionManager`, `ProcessScheduleRepository`, `ProcessExecuteMessage` and `ProcessExecutionNotification` are `final`, `ProcessExecutionRepository` is no longer marked `@final` (by mistake in 3.3, its service is lazy) (see `UPGRADE.md`). Update documentation and tests.
 * [#313](https://github.com/cleverage/ui-process-bundle/issues/313) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required; Doctrine ORM 3.5 or later is required, ORM 2 is no longer supported (see `UPGRADE.md`). Update documentation.
