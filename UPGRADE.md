@@ -449,6 +449,13 @@ Monolog handlers, Twig extensions...) are `@internal`.
 
 ## v3.0
 
+### PHP, Symfony and ProcessBundle versions
+
+PHP 8.1 and Symfony 7.3 are no longer supported: upgrade to PHP 8.2 or later, to Symfony 6.4, 7.4 or 8.x and to
+`cleverage/process-bundle` 5 (see its `UPGRADE.md`) before installing v3.0 (Composer keeps the bundle on v2
+otherwise). Doctrine DBAL 3.10 or 4.4+, ORM 2.20 or 3.5+, DoctrineBundle 2.18 or 3.1+, DoctrineMigrationsBundle 3.7+
+and EasyAdmin 5 (below) are required.
+
 ### Import routes
 
 ```yaml
