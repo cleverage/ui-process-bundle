@@ -68,6 +68,7 @@ use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
 use CleverAge\UiProcessBundle\Scheduler\CronScheduler;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionRequestRateLimiter;
+use CleverAge\UiProcessBundle\Security\PeekableHttpProcessExecutionRequestRateLimiter;
 use CleverAge\UiProcessBundle\StopChecker\ProcessExecutionStopChecker;
 use CleverAge\UiProcessBundle\Tests\App\Entity\LogRecord as TestLogRecord;
 use CleverAge\UiProcessBundle\Tests\App\Entity\ProcessExecution as TestProcessExecution;
@@ -146,6 +147,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[UsesClass(CronScheduler::class)]
 #[UsesClass(HttpProcessExecutionAuthenticator::class)]
 #[UsesClass(HttpProcessExecutionRequestRateLimiter::class)]
+#[UsesClass(PeekableHttpProcessExecutionRequestRateLimiter::class)]
 #[UsesClass(ProcessExecutionStopChecker::class)]
 #[UsesClass(LogLevelExtension::class)]
 #[UsesClass(MD5Extension::class)]

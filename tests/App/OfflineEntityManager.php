@@ -18,10 +18,12 @@ use CleverAge\UiProcessBundle\Doctrine\Mapping\OverridableEntitiesDriver;
 use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
+use Doctrine\DBAL\Schema\MySQLSchemaManager;
 use Doctrine\DBAL\Schema\PostgreSQLSchemaManager;
 use Doctrine\DBAL\Schema\SchemaConfig;
 use Doctrine\DBAL\Schema\SchemaManagerFactory;
@@ -74,21 +76,34 @@ final class OfflineEntityManager
             public function createSchemaManager(Connection $connection): AbstractSchemaManager
             {
                 $platform = $connection->getDatabasePlatform();
-                if (!$platform instanceof PostgreSQLPlatform) {
-                    return (new DefaultSchemaManagerFactory())->createSchemaManager($connection);
+                if ($platform instanceof PostgreSQLPlatform) {
+                    return new class($connection, $platform) extends PostgreSQLSchemaManager {
+                        public function __construct(Connection $connection, private readonly PostgreSQLPlatform $offlinePlatform)
+                        {
+                            parent::__construct($connection, $offlinePlatform);
+                        }
+
+                        public function createSchemaConfig(): SchemaConfig
+                        {
+                            return OfflineEntityManager::createSchemaConfig($this->offlinePlatform, 'public');
+                        }
+                    };
+                }
+                if ($platform instanceof AbstractMySQLPlatform) {
+                    return new class($connection, $platform) extends MySQLSchemaManager {
+                        public function __construct(Connection $connection, private readonly AbstractMySQLPlatform $offlinePlatform)
+                        {
+                            parent::__construct($connection, $offlinePlatform);
+                        }
+
+                        public function createSchemaConfig(): SchemaConfig
+                        {
+                            return OfflineEntityManager::createSchemaConfig($this->offlinePlatform);
+                        }
+                    };
                 }
 
-                // The configuration of the schema without the current schema name, read from the database
-                return new class($connection, $platform) extends PostgreSQLSchemaManager {
-                    public function createSchemaConfig(): SchemaConfig
-                    {
-                        $schemaConfig = new SchemaConfig();
-                        $schemaConfig->setMaxIdentifierLength($this->platform->getMaxIdentifierLength());
-                        $schemaConfig->setName('public');
-
-                        return $schemaConfig;
-                    }
-                };
+                return (new DefaultSchemaManagerFactory())->createSchemaManager($connection);
             }
         });
         $configuration->setProxyDir(sys_get_temp_dir());
@@ -105,6 +120,23 @@ final class OfflineEntityManager
         $eventManager->addEventSubscriber($resolver);
 
         return new EntityManager(DriverManager::getConnection($connection, $configuration), $configuration, $eventManager);
+    }
+
+    /**
+     * The configuration of the schema, without reading the database (the current schema of PostgreSQL, the default
+     * table options of MySQL).
+     *
+     * @param non-empty-string|null $name
+     */
+    public static function createSchemaConfig(AbstractPlatform $platform, ?string $name = null): SchemaConfig
+    {
+        $schemaConfig = new SchemaConfig();
+        $schemaConfig->setMaxIdentifierLength($platform->getMaxIdentifierLength());
+        if (null !== $name) {
+            $schemaConfig->setName($name);
+        }
+
+        return $schemaConfig;
     }
 
     /**
