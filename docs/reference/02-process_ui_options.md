@@ -113,6 +113,11 @@ extension (its letters and digits only, at most 16), and its absolute path is pa
 unless `cleverage_ui_process.delete_uploaded_files` is `false`. When the input is a `TextType` field, a file path given as
 input is never deleted.
 
+The launch form of a public process launched with a form (`ui_launch_mode: form`) also drives the context of its
+[schedules](05-scheduler.md#context): the schedule form displays the fields of `form.context` (and the free key/value
+pairs according to `form.allow_extra_context`), and `form.constraints` are validated when the schedule is saved, with
+the input of the schedule. `form.input` does not apply to a schedule (its input is a string).
+
 Form fields
 -----------
 

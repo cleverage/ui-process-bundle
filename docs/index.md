@@ -133,7 +133,8 @@ bin/console cleverage:ui-process:user-create admin@example.com 'my-password'
 
 ### Assets
 
-The default logo is served from the bundle `public/` directory:
+The default logo and the scripts of the schedule form (the reload of its context when the process changes, with
+[htmx](https://htmx.org)) are served from the bundle `public/` directory:
 
 ```bash
 bin/console assets:install

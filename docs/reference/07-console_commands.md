@@ -87,4 +87,4 @@ The bundle relies on the following commands of other bundles:
 | `bin/console messenger:consume execute_process`          | Executes the processes launched from the UI, the HTTP API or the scheduler. See [messenger](08-messenger.md). |
 | `bin/console messenger:consume scheduler_cron`           | Triggers the schedules defined in the UI. See [scheduler](05-scheduler.md).                                  |
 | `bin/console cleverage:process:execute <code>`           | Executes a process synchronously (process bundle). The execution is recorded in the UI too.                 |
-| `bin/console assets:install`                             | Installs the default logo in `public/bundles/cleverageuiprocess/`.                                           |
+| `bin/console assets:install`                             | Installs the default logo and the scripts of the schedule form in `public/bundles/cleverageuiprocess/`.     |

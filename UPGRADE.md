@@ -1,6 +1,23 @@
 Upgrade Guide
 =============
 
+## v4.1
+
+### Scripts of the schedule form
+
+The schedule form reloads its context when its process changes (see the
+[scheduler](docs/reference/05-scheduler.md#context)), with scripts served from the `public/` directory of the bundle,
+like its logo. When the assets of the bundles are copied to the public directory of your application
+(`assets:install` without `--symlink`), install them again after the upgrade (Symfony Flex runs it after
+`composer update` when the `assets:install` auto-script is configured):
+
+```bash
+bin/console assets:install
+```
+
+Otherwise, changing the process of a schedule does not reload its context: saving then displays an error under the
+context, which is then displayed for the new process.
+
 ## v4.0
 
 ### PHP, Symfony and ProcessBundle versions

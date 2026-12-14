@@ -111,6 +111,29 @@ final readonly class ProcessConfigurationsManager
     }
 
     /**
+     * The launch form of a public process launched with a form ("ui_launch_mode: form"), for the forms which reuse it
+     * (the context of a schedule): null for an unknown or private process, or a process without launch form, so that
+     * nothing of a private process is disclosed.
+     *
+     * @internal
+     *
+     * @return LaunchFormOptions|null
+     *
+     * @throws OptionsResolverException when the UI options or the launch form of the process are invalid
+     */
+    public function getPublicLaunchFormOptions(string $processCode): ?array
+    {
+        if (!\array_key_exists($processCode, $this->getPublicProcesses())) {
+            return null;
+        }
+        if ('form' !== ($this->getUiOptions($processCode)['ui_launch_mode'] ?? null)) {
+            return null;
+        }
+
+        return $this->getLaunchFormOptions($processCode);
+    }
+
+    /**
      * The "notification" option of the process, null values are inherited from the bundle configuration.
      *
      * @return NotificationOptions|null
