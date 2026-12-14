@@ -89,7 +89,7 @@ final readonly class ProcessEventSubscriber
             $this->processExecutionManager->save();
         } finally {
             $this->processExecutionManager->unsetProcessExecution($event->getProcessCode());
-            $this->processHandler->close();
+            $this->processHandler->resetFilename();
         }
         try {
             $this->dispatchEnded($event);
