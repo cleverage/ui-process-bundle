@@ -25,6 +25,7 @@ class ProcessHandler extends StreamHandler
 {
     private Level $reportIncrementLevel = Level::Warning;
     private bool $filenameSet = false;
+    private bool $writing = false;
 
     public function __construct(
         private readonly string $directory,
@@ -55,11 +56,28 @@ class ProcessHandler extends StreamHandler
         $this->filenameSet = true;
     }
 
-    #[\Override]
-    public function close(): void
+    /**
+     * End of a process execution: close the log file and forget it, the next records are not written until
+     * setFilename() is called again.
+     *
+     * close() only closes the stream: StreamHandler::write() calls it itself (url whose inode changed, failed write)
+     * before writing the record again, the file of the current execution must then be kept.
+     */
+    public function resetFilename(): void
     {
-        parent::close();
+        $this->close();
         $this->filenameSet = false;
+    }
+
+    /**
+     * Called between two jobs (kernel.reset): the file of the previous process execution must not receive the logs of
+     * the next one.
+     */
+    #[\Override]
+    public function reset(): void
+    {
+        parent::reset();
+        $this->resetFilename();
     }
 
     public function getFilename(): ?string
@@ -74,10 +92,22 @@ class ProcessHandler extends StreamHandler
             // Skip writing if no filename has been set yet
             return;
         }
+        if ($this->writing) {
+            // Record written again by StreamHandler::write() after closing the stream: already escaped, and counted
+            // by the first call
+            parent::write($record);
+
+            return;
+        }
         if (\is_string($record->formatted)) {
             $record->formatted = $this->escapeControlCharacters($record->formatted);
         }
-        parent::write($record);
+        $this->writing = true;
+        try {
+            parent::write($record);
+        } finally {
+            $this->writing = false;
+        }
         if ($record->level->value >= $this->reportIncrementLevel->value) {
             $this->processExecutionManager->increment($record->level->name);
         }

@@ -17,6 +17,7 @@ use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Manager\ProcessExecutionManager;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
+use Composer\InstalledVersions;
 use Monolog\Level;
 use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -38,7 +39,14 @@ class ProcessHandlerTest extends TestCase
 
     protected function tearDown(): void
     {
-        array_map(unlink(...), glob($this->directory.'/*') ?: []);
+        $files = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($files as $file) {
+            \assert($file instanceof \SplFileInfo);
+            $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+        }
         rmdir($this->directory);
     }
 
@@ -92,8 +100,79 @@ class ProcessHandlerTest extends TestCase
         $handler->setFilename('process.log');
         self::assertSame($this->directory.'/process.log', $handler->getFilename());
 
+        // Also called by StreamHandler::write() before writing the record again: the file is kept
         $handler->close();
+        self::assertTrue($handler->hasFilename());
+        self::assertSame($this->directory.'/process.log', $handler->getFilename());
+
+        $handler->resetFilename();
+        self::assertFalse($handler->hasFilename());
         self::assertNull($handler->getFilename());
+
+        // Between two jobs (kernel.reset)
+        $handler->setFilename('process.log');
+        $handler->reset();
+        self::assertFalse($handler->hasFilename());
+        self::assertNull($handler->getFilename());
+    }
+
+    /**
+     * A worker runs several process executions with the same handler: StreamHandler::write() closes the stream at the
+     * first record of the next execution (the inode of the previous file differs from the one of the new file, not
+     * created yet), then writes the record again. Each execution must get its own file, and its records must be
+     * counted once.
+     */
+    public function testSeveralExecutionsInARow(): void
+    {
+        $manager = new ProcessExecutionManager($this->createStub(ProcessExecutionRepository::class));
+        $handler = new ProcessHandler($this->directory, $manager);
+
+        foreach (['run1', 'run2', 'run3', 'run4'] as $run) {
+            $execution = new ProcessExecution('demo.process', $run.'.log');
+            $manager->setCurrentProcessExecution($execution);
+            $handler->setFilename(\sprintf('demo.process/%s.log', $run)); // ProcessEventSubscriber::onProcessStart()
+            $handler->handle($this->createRecord(Level::Warning));
+            // A sub-process started now keeps the file of its parent (ProcessEventSubscriber::onProcessStart())
+            self::assertTrue($handler->hasFilename());
+            $handler->handle($this->createRecord(Level::Info));
+            $handler->resetFilename(); // ProcessEventSubscriber::endProcessExecution()
+            $manager->unsetProcessExecution('demo.process');
+
+            self::assertSame(['Warning' => 1], $execution->getReport(), $run);
+            $lines = file($this->directory.\sprintf('/demo.process/%s.log', $run)) ?: [];
+            self::assertCount(2, $lines, $run);
+            self::assertStringContainsString('warning message', $lines[0]);
+            self::assertStringContainsString('info message', $lines[1]);
+        }
+        self::assertCount(4, glob($this->directory.'/demo.process/*') ?: []);
+    }
+
+    /**
+     * StreamHandler::write() closes the stream and writes the record again when a write fails (Monolog 3.8 or later).
+     */
+    public function testFailedWriteIsWrittenAgainAndCountedOnce(): void
+    {
+        if (version_compare(InstalledVersions::getVersion('monolog/monolog') ?? '0', '3.8', '<')) {
+            self::markTestSkipped('A failed write is written again since Monolog 3.8.');
+        }
+        stream_wrapper_register(FailingOnceStreamWrapper::PROTOCOL, FailingOnceStreamWrapper::class);
+        FailingOnceStreamWrapper::clear();
+        try {
+            [$manager, $execution] = $this->createManager();
+            $handler = new ProcessHandler(FailingOnceStreamWrapper::PROTOCOL.'://logs', $manager);
+            $handler->setFilename('process.log');
+            $handler->handle($this->createRecord(Level::Warning));
+            $handler->handle($this->createRecord(Level::Info));
+            $handler->resetFilename();
+
+            self::assertTrue(FailingOnceStreamWrapper::$failed);
+            self::assertSame(['Warning' => 1], $execution->getReport());
+            $content = FailingOnceStreamWrapper::getContent(FailingOnceStreamWrapper::PROTOCOL.'://logs/process.log');
+            self::assertSame(1, substr_count($content, 'warning message'));
+            self::assertSame(1, substr_count($content, 'info message'));
+        } finally {
+            stream_wrapper_unregister(FailingOnceStreamWrapper::PROTOCOL);
+        }
     }
 
     public function testControlCharactersAreEscaped(): void

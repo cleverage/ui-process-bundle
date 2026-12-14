@@ -35,7 +35,7 @@ readonly class ProcessExecuteHandler
 
     public function __invoke(ProcessExecuteMessage $message): void
     {
-        $this->processHandler->close();
+        $this->processHandler->resetFilename();
         try {
             $this->manager->execute($message->code, $message->input, $message->context);
         } catch (\Throwable $e) {

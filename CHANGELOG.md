@@ -1,6 +1,9 @@
 Latest
 ------
 
+## Fixes
+* [#315](https://github.com/cleverage/ui-process-bundle/issues/315) Log file of the process executions run by a long-running process (Messenger worker): with Monolog 3.10 or later, one execution out of two had no log file (its logs were only stored in the database), the `StreamHandler` closing the stream itself at the first record of the next execution forgot its file (and with Monolog 3.8 or later, after a failed write); a record written again after such a closing is counted once in the report. The internal `ProcessHandler::resetFilename()` ends an execution, `close()` only closes the stream, `reset()` (between two jobs) forgets the file. Add tests.
+
 v4.0
 ------
 
