@@ -74,6 +74,11 @@ class CronProcessMessageHandlerTest extends KernelTestCase
             ['foo' => 'bar', 'baz' => 'qux'],
             'data.csv',
         ];
+        yield 'reserved execution_user key removed' => [
+            [['key' => 'execution_user', 'value' => 'admin@example.com'], ['key' => 'foo', 'value' => 'bar']],
+            ['foo' => 'bar'],
+            null,
+        ];
         yield 'last value of a duplicated key wins' => [
             [['key' => 'foo', 'value' => 'bar'], ['key' => 'foo', 'value' => 'baz']],
             ['foo' => 'baz'],

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Form\Type;
 
+use CleverAge\UiProcessBundle\Controller\Admin\Process\LaunchAction;
 use CleverAge\UiProcessBundle\Form\ContextValueException;
 use CleverAge\UiProcessBundle\Form\ContextValueNormalizer;
 use CleverAge\UiProcessBundle\Form\LaunchFormOptionsResolver;
@@ -21,13 +22,18 @@ use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
+use Symfony\Component\Form\Extension\Core\Type\DateIntervalType;
+use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
+use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
+use Symfony\Component\Form\Extension\Core\Type\TimeType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormTypeInterface;
-use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
+use Symfony\Component\OptionsResolver\Exception\ExceptionInterface as OptionsResolverException;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
@@ -37,16 +43,23 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  *
  * Its data is the context as a "key => value" array. With the "as_rows" option, it is read from and written to a list of
  * "{key, value}" rows, as stored by a ProcessSchedule: the values are then converted into scalars (enums, dates...),
- * so that they can be stored as JSON.
+ * so that they can be stored as JSON, and read back into the model format of their field. The "execution_user" key is
+ * reserved: it is never displayed, so it is removed when the schedule is saved.
  *
  * @phpstan-import-type LaunchFormOptions from LaunchFormOptionsResolver
+ * @phpstan-import-type LaunchFormField from LaunchFormOptionsResolver
  *
  * @internal
  *
  * @template-extends AbstractType<array<string, mixed>|list<array{key: int|string, value: mixed}>|null>
  */
-class ContextFormType extends AbstractType
+final class ContextFormType extends AbstractType
 {
+    /**
+     * The message of the reserved "execution_user" key in a schedule: there is no connected user.
+     */
+    public const string SCHEDULE_EXECUTION_USER_MESSAGE = 'The context key {{ value }} is reserved: it is only set when a process is launched from the UI.';
+
     public function __construct(private readonly ProcessConfigurationsManager $configurationsManager)
     {
     }
@@ -55,7 +68,7 @@ class ContextFormType extends AbstractType
     {
         /** @var string|null $process */
         $process = $options['process'];
-        /** @var array{context: array<string, array{type: class-string, options: array<string, mixed>, default: mixed}>, allow_extra_context: bool}|null $form */
+        /** @var array{context: array<string, LaunchFormField>, allow_extra_context: bool}|null $form */
         $form = $options['launch_form'] ?? $this->getLaunchForm($process);
         $fields = $form['context'] ?? [];
         $allowExtra = $form['allow_extra_context'] ?? true;
@@ -74,7 +87,8 @@ class ContextFormType extends AbstractType
                 CollectionType::class,
                 [
                     'entry_type' => ProcessContextType::class,
-                    'entry_options' => ['reserved_keys' => array_keys($fields), 'reserve_execution_user' => true],
+                    'entry_options' => ['reserved_keys' => array_keys($fields), 'reserve_execution_user' => true]
+                        + (true === $options['as_rows'] ? ['execution_user_message' => self::SCHEDULE_EXECUTION_USER_MESSAGE] : []),
                     'allow_add' => true,
                     'allow_delete' => true,
                     'required' => false,
@@ -118,24 +132,7 @@ class ContextFormType extends AbstractType
             $normalizer = new ContextValueNormalizer();
             $factory = $builder->getFormFactory();
             $builder->addModelTransformer(new CallbackTransformer(
-                static function (mixed $rows) use ($fields, $factory): array {
-                    $context = [];
-                    foreach (\is_array($rows) ? $rows : [] as $row) {
-                        // The last row of a key wins, as when the schedule is run
-                        if (\is_array($row) && \array_key_exists('key', $row)) {
-                            $context[\is_scalar($row['key']) ? (string) $row['key'] : ''] = $row['value'] ?? null;
-                        }
-                    }
-                    // A stored scalar that its field cannot read (e.g. an ATOM string in a "DateType" field with the
-                    // default "datetime" input) is displayed empty, instead of failing the whole page
-                    foreach ($fields as $key => $field) {
-                        if (null !== ($context[$key] ?? null) && !self::isReadableByField($factory, (string) $key, $field, $context[$key])) {
-                            unset($context[$key]);
-                        }
-                    }
-
-                    return $context;
-                },
+                static fn (mixed $rows): array => self::readStoredContext($factory, $fields, $rows)[0],
                 static function (mixed $context) use ($normalizer): array {
                     $rows = [];
                     foreach (\is_array($context) ? $context : [] as $key => $value) {
@@ -173,6 +170,55 @@ class ContextFormType extends AbstractType
     }
 
     /**
+     * The stored context of a schedule, as displayed by the form, and the stored keys which are not displayed, so removed
+     * when the schedule is saved: the reserved "execution_user" key, the values that their field cannot read (e.g. a
+     * value of a custom form type), and the keys that the launch form does not accept (not declared, without free
+     * key/value pairs).
+     *
+     * @param array<string, LaunchFormField> $fields            the declared fields of the launch form
+     * @param bool|null                      $allowExtraContext whether the free key/value pairs are displayed, null to
+     *                                                          keep the undeclared keys in the context
+     *
+     * @return array{0: array<string, mixed>, 1: list<string>} the context, by key, and the keys which are not displayed
+     */
+    public static function readStoredContext(FormFactoryInterface $factory, array $fields, mixed $rows, ?bool $allowExtraContext = null): array
+    {
+        $context = [];
+        foreach (\is_array($rows) ? $rows : [] as $row) {
+            // The last row of a key wins, as when the schedule is run
+            if (\is_array($row) && \array_key_exists('key', $row)) {
+                $context[\is_scalar($row['key']) ? (string) $row['key'] : ''] = $row['value'] ?? null;
+            }
+        }
+        $undisplayed = [];
+        if (\array_key_exists(LaunchAction::EXECUTION_USER, $context)) {
+            unset($context[LaunchAction::EXECUTION_USER]);
+            $undisplayed[] = LaunchAction::EXECUTION_USER;
+        }
+        foreach ($fields as $key => $field) {
+            if (null === ($context[$key] ?? null)) {
+                continue;
+            }
+            // The stored scalar back into the model format of the field (enum case, date, duration)
+            $value = self::denormalize($field, $context[$key]);
+            if (self::isReadableByField($factory, (string) $key, $field, $value)) {
+                $context[$key] = $value;
+            } else {
+                // Displayed empty, instead of failing the whole page
+                unset($context[$key]);
+                $undisplayed[] = (string) $key;
+            }
+        }
+        if (false === $allowExtraContext) {
+            foreach (array_keys(array_diff_key($context, $fields)) as $key) {
+                $undisplayed[] = (string) $key;
+            }
+        }
+
+        return [$context, $undisplayed];
+    }
+
+    /**
      * @return LaunchFormOptions|null null without declared launch form: only the free key/value pairs are available
      */
     private function getLaunchForm(?string $process): ?array
@@ -180,37 +226,108 @@ class ContextFormType extends AbstractType
         if (null === $process || '' === $process) {
             return null;
         }
-        // Not a public process (unknown, private): scheduled processes are validated by IsValidProcessCode
-        if (!\array_key_exists($process, $this->configurationsManager->getPublicProcesses())) {
-            return null;
-        }
-        if ('form' !== ($this->configurationsManager->getUiOptions($process)['ui_launch_mode'] ?? null)) {
-            return null;
-        }
 
         try {
-            return $this->configurationsManager->getLaunchFormOptions($process);
-        } catch (InvalidOptionsException) {
-            // An invalid launch form only breaks the launch page of its process (see ProcessConfigurationsManager),
-            // not the forms of the other processes: the free key/value pairs are available
+            // Null for a process that is not public (unknown, private): scheduled processes are validated by
+            // IsValidProcessCode
+            return $this->configurationsManager->getPublicLaunchFormOptions($process);
+        } catch (OptionsResolverException) {
+            // Invalid UI options or launch form (e.g. a misspelled option): they only break the launch page of the
+            // process (see ProcessConfigurationsManager), the free key/value pairs are available
             return null;
         }
     }
 
     /**
-     * @param array{type: class-string, options: array<string, mixed>, default: mixed} $field
+     * Converts a value stored by ContextValueNormalizer back into the model format of its field: a case of the enum of an
+     * "EnumType" field (by value for a backed enum, by name otherwise), a date of a date type and a duration of a
+     * "DateIntervalType" field with their default input. Other values are returned as is.
+     *
+     * @param LaunchFormField $field
+     */
+    private static function denormalize(array $field, mixed $value): mixed
+    {
+        $type = $field['type'];
+        $options = $field['options'];
+        if (is_a($type, EnumType::class, true)) {
+            $class = $options['class'] ?? null;
+            if (!\is_string($class) || !enum_exists($class)) {
+                return $value;
+            }
+            if (true === ($options['multiple'] ?? false)) {
+                if (!\is_array($value)) {
+                    return $value;
+                }
+                $cases = array_map(static fn (mixed $item): ?\UnitEnum => self::toEnumCase($class, $item), $value);
+
+                return \in_array(null, $cases, true) ? $value : $cases;
+            }
+
+            return self::toEnumCase($class, $value) ?? $value;
+        }
+        if (!\is_string($value)) {
+            return $value;
+        }
+        $input = $options['input'] ?? null;
+        try {
+            if (is_a($type, DateType::class, true) || is_a($type, DateTimeType::class, true) || is_a($type, TimeType::class, true)) {
+                return match ($input ?? 'datetime') {
+                    'datetime' => new \DateTime($value),
+                    'datetime_immutable' => new \DateTimeImmutable($value),
+                    default => $value,
+                };
+            }
+            if (is_a($type, DateIntervalType::class, true) && 'dateinterval' === ($input ?? 'dateinterval')) {
+                // An ISO 8601 duration, "-" prefixed when inverted
+                $interval = new \DateInterval(ltrim($value, '-'));
+                $interval->invert = str_starts_with($value, '-') ? 1 : 0;
+
+                return $interval;
+            }
+        } catch (\Exception) {
+            // Not a date or a duration: not readable by the field
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param class-string<\UnitEnum> $class
+     */
+    private static function toEnumCase(string $class, mixed $value): ?\UnitEnum
+    {
+        if (!\is_int($value) && !\is_string($value)) {
+            return null;
+        }
+        foreach ($class::cases() as $case) {
+            // Compared as strings: an integer backed value may have been entered as a string in a free pair
+            if ($case instanceof \BackedEnum ? (string) $case->value === (string) $value : $case->name === $value) {
+                return $case;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param LaunchFormField $field
      */
     private static function isReadableByField(FormFactoryInterface $factory, string $key, array $field, mixed $value): bool
     {
-        /** @var class-string<FormTypeInterface<mixed>> $type */
         $type = $field['type'];
         try {
-            $factory->createNamed($key, $type, null, $field['options'] + ['required' => false])->setData($value);
-        } catch (TransformationFailedException|\LogicException) {
-            // Form::setData() rethrows the TransformationFailedException of the transformers as a LogicException
+            $form = $factory->createNamed($key, $type, null, $field['options'] + ['required' => false])->setData($value);
+        } catch (TransformationFailedException|\LogicException|\TypeError|OptionsResolverException) {
+            // Form::setData() rethrows the TransformationFailedException of the transformers as a LogicException; a
+            // transformer typed for another value (e.g. the "choice_value" of an EnumType) throws a TypeError; an
+            // option that the form type does not accept is not checked when the launch form is resolved
             return false;
         }
 
-        return true;
+        // A value that the field displays empty (e.g. a value that is no longer a choice of a ChoiceType) would be
+        // lost when the schedule is saved: not readable either
+        $view = $form->getViewData();
+
+        return \in_array($value, [false, '', []], true) || !\in_array($view, [null, '', []], true);
     }
 }

@@ -52,6 +52,7 @@ use CleverAge\UiProcessBundle\Validator\CronExpressionValidator;
 use CleverAge\UiProcessBundle\Validator\EveryExpressionValidator;
 use CleverAge\UiProcessBundle\Validator\IsValidProcessCodeValidator;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 
 #[CoversClass(ProcessScheduleCrudController::class)]
@@ -213,9 +214,10 @@ class ProcessScheduleCrudTest extends FunctionalTestCase
         self::assertSame('outerHTML', $select->attr('hx-swap'));
         self::assertStringStartsWith('/process/process-schedule/new', (string) $select->attr('hx-get'));
         self::assertCount(1, $crawler->filter('#context-tab-content'));
-        // Served by AssetMapper, with a digest in the file name
-        self::assertCount(1, $crawler->filter('script[src^="/assets/cleverage/ui-process-bundle/js/htmx.min-"]'));
-        self::assertCount(1, $crawler->filter('script[src^="/assets/cleverage/ui-process-bundle/js/context-form-"]'));
+        // Served from the "public" directory of the bundle (assets:install)
+        // (versioned by AssetMapper when the application uses it)
+        self::assertCount(1, $crawler->filter('script[src*="bundles/cleverageuiprocess/js/htmx.min"]'));
+        self::assertCount(1, $crawler->filter('script[src*="bundles/cleverageuiprocess/js/context-form"]'));
     }
 
     public function testContextFieldsOfTheRequestedProcess(): void
@@ -294,7 +296,7 @@ class ProcessScheduleCrudTest extends FunctionalTestCase
         self::assertSame('|', $crawler->filter('input[name="ProcessSchedule[context][delimiter]"]')->attr('value'));
     }
 
-    public function testEditWithAStoredValueUnreadableByItsFieldDoesNotFail(): void
+    public function testEditDisplaysAStoredDate(): void
     {
         $this->login();
         $schedule = $this->createSchedule(ProcessScheduleType::CRON, '0 4 * * *');
@@ -305,7 +307,23 @@ class ProcessScheduleCrudTest extends FunctionalTestCase
         $crawler = $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
 
         self::assertResponseIsSuccessful();
+        self::assertSame('2026-11-27', $crawler->filter('input[name="ProcessSchedule[context][day]"]')->attr('value'));
+        self::assertSelectorNotExists('.alert-warning');
+    }
+
+    public function testEditWithAStoredValueUnreadableByItsFieldDoesNotFail(): void
+    {
+        $this->login();
+        $schedule = $this->createSchedule(ProcessScheduleType::CRON, '0 4 * * *');
+        $schedule->setProcess('test.form_date');
+        $schedule->setContext([['key' => 'day', 'value' => 'not a date']]);
+        $this->getEntityManager()->flush();
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
+
+        self::assertResponseIsSuccessful();
         self::assertEmpty($crawler->filter('input[name="ProcessSchedule[context][day]"]')->attr('value'));
+        self::assertSelectorTextContains('.alert-warning', 'The context keys "day" of this schedule cannot be displayed');
     }
 
     public function testEditWarnsAboutTheStoredContextThatTheLaunchFormDoesNotAccept(): void
@@ -319,7 +337,7 @@ class ProcessScheduleCrudTest extends FunctionalTestCase
         $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.alert-warning', 'The context keys "legacy" of this schedule are not accepted');
+        self::assertSelectorTextContains('.alert-warning', 'The context keys "legacy" of this schedule cannot be displayed');
     }
 
     public function testNewWithAScalarProcessScheduleQueryParameterDoesNotFail(): void
@@ -360,6 +378,184 @@ class ProcessScheduleCrudTest extends FunctionalTestCase
         self::assertResponseRedirects();
         $this->getEntityManager()->clear();
         self::assertSame([['key' => 'key1', 'value' => 'value1']], $this->getEntityManager()->find(ProcessSchedule::class, $schedule->getId())?->getContext());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideEnumFields(): iterable
+    {
+        yield 'backed enum (stored by value)' => ['test.form_enum_default', 'delimiter', ','];
+        yield 'pure enum (stored by name)' => ['test.form_enum', 'choice', 'Foo'];
+    }
+
+    #[DataProvider('provideEnumFields')]
+    public function testCreateThenEditWithAnEnumField(string $process, string $key, string $stored): void
+    {
+        $this->login();
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/new?ProcessSchedule[process]='.$process, server: ['HTTP_HX_REQUEST' => 'true']);
+        $form = $crawler->selectButton('Create')->form();
+        /** @var array<string, array<string, mixed>> $values */
+        $values = $form->getPhpValues();
+        $values['ProcessSchedule']['process'] = $process;
+        $values['ProcessSchedule']['type'] = 'cron';
+        $values['ProcessSchedule']['expression'] = '*/5 * * * *';
+        // The view value of the case: its value for a backed enum, its index for a pure enum
+        $option = (string) $crawler->filter('select[name="ProcessSchedule[context]['.$key.']"] option:not([value=""])')->attr('value');
+        $values['ProcessSchedule']['context'] = [$key => $option];
+        $this->client->request($form->getMethod(), '/process/process-schedule/new', $values);
+
+        self::assertResponseRedirects();
+        $this->getEntityManager()->clear();
+        $schedule = $this->getEntityManager()->getRepository(ProcessSchedule::class)->findAll()[0];
+        self::assertSame([['key' => $key, 'value' => $stored]], $schedule->getContext());
+
+        // The stored value is selected again, and kept when the schedule is saved again
+        $crawler = $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
+        self::assertResponseIsSuccessful();
+        self::assertSame($option, $crawler->filter('select[name="ProcessSchedule[context]['.$key.']"] option[selected]')->attr('value'));
+        $form = $crawler->selectButton('Save changes')->form();
+        $this->client->request($form->getMethod(), $form->getUri(), $form->getPhpValues());
+
+        self::assertResponseRedirects();
+        $this->getEntityManager()->clear();
+        self::assertSame([['key' => $key, 'value' => $stored]], $this->getEntityManager()->find(ProcessSchedule::class, $schedule->getId())?->getContext());
+    }
+
+    public function testGlobalConstraintsOfTheLaunchFormApply(): void
+    {
+        $this->login();
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/new?ProcessSchedule[process]=test.form_global_constraints', server: ['HTTP_HX_REQUEST' => 'true']);
+        $form = $crawler->selectButton('Create')->form();
+        /** @var array<string, array<string, mixed>> $values */
+        $values = $form->getPhpValues();
+        $values['ProcessSchedule']['process'] = 'test.form_global_constraints';
+        $values['ProcessSchedule']['type'] = 'cron';
+        $values['ProcessSchedule']['expression'] = '*/5 * * * *';
+        $values['ProcessSchedule']['context'] = ['code' => ''];
+        $crawler = $this->client->request($form->getMethod(), '/process/process-schedule/new', $values);
+
+        // "form.constraints": the "code" key must not be blank
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('This value should not be blank.', $crawler->filter('#context-tab-content')->text());
+        self::assertSame([], $this->getEntityManager()->getRepository(ProcessSchedule::class)->findAll());
+
+        $values['ProcessSchedule']['context'] = ['code' => 'A1'];
+        $this->client->request($form->getMethod(), '/process/process-schedule/new', $values);
+
+        self::assertResponseRedirects();
+        self::assertCount(1, $this->getEntityManager()->getRepository(ProcessSchedule::class)->findAll());
+    }
+
+    public function testStoredExecutionUserIsRemovedOnSave(): void
+    {
+        $this->login();
+        $schedule = $this->createSchedule(ProcessScheduleType::CRON, '0 4 * * *');
+        $schedule->setContext([['key' => 'execution_user', 'value' => 'admin@example.com'], ['key' => 'key1', 'value' => 'value1']]);
+        $this->getEntityManager()->flush();
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.alert-warning', 'The context keys "execution_user" of this schedule cannot be displayed');
+        // An existing schedule holding the reserved key can still be saved, without it
+        $form = $crawler->selectButton('Save changes')->form();
+        $this->client->request($form->getMethod(), $form->getUri(), $form->getPhpValues());
+
+        self::assertResponseRedirects();
+        $this->getEntityManager()->clear();
+        self::assertSame([['key' => 'key1', 'value' => 'value1']], $this->getEntityManager()->find(ProcessSchedule::class, $schedule->getId())?->getContext());
+    }
+
+    /**
+     * Without the scripts, the context of the former process is submitted with the new process: an error, and the
+     * context of the new process is displayed.
+     */
+    public function testProcessChangedWithoutTheScripts(): void
+    {
+        $this->login();
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/new?ProcessSchedule[process]=test.form_strict', server: ['HTTP_HX_REQUEST' => 'true']);
+        $form = $crawler->selectButton('Create')->form();
+        /** @var array<string, array<string, mixed>> $values */
+        $values = $form->getPhpValues();
+        $values['ProcessSchedule']['process'] = 'test.form_global_constraints';
+        $values['ProcessSchedule']['type'] = 'cron';
+        $values['ProcessSchedule']['expression'] = '*/5 * * * *';
+        $values['ProcessSchedule']['context'] = ['delimiter' => ';'];
+        $crawler = $this->client->request($form->getMethod(), '/process/process-schedule/new', $values);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('This form should not contain extra fields.', $crawler->filter('#context-tab-content')->text());
+        self::assertCount(1, $crawler->filter('input[name="ProcessSchedule[context][code]"]'));
+        self::assertCount(0, $crawler->filter('[name="ProcessSchedule[context][delimiter]"]'));
+    }
+
+    /**
+     * An option that the form type of a field does not accept is only detected when the form is built.
+     */
+    public function testFieldOptionRefusedByItsTypeFallsBackToFreePairs(): void
+    {
+        $this->login();
+        $schedule = $this->createSchedule(ProcessScheduleType::CRON, '0 4 * * *');
+        $schedule->setProcess('test.form_bad_field_option');
+        $schedule->setContext([['key' => 'code', 'value' => 'a']]);
+        $this->getEntityManager()->flush();
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.alert-warning', 'The launch form of the process "test.form_bad_field_option" is invalid');
+        self::assertCount(1, $crawler->filter('#context-tab-content .field-collection-add-button'));
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/new?ProcessSchedule[process]=test.form_bad_field_option', server: ['HTTP_HX_REQUEST' => 'true']);
+
+        self::assertResponseIsSuccessful();
+        // Displayed in the reloaded row
+        self::assertStringContainsString('is invalid, its context is entered as free key/value pairs', $crawler->filter('#context-tab-content')->text());
+    }
+
+    public function testStoredValueThatIsNoLongerAChoiceIsNamedInTheWarning(): void
+    {
+        $this->login();
+        $schedule = $this->createSchedule(ProcessScheduleType::CRON, '0 4 * * *');
+        $schedule->setProcess('test.form_fields');
+        $schedule->setContext([['key' => 'delimiter', 'value' => 'tab']]);
+        $this->getEntityManager()->flush();
+
+        $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.alert-warning', 'The context keys "delimiter" of this schedule cannot be displayed');
+    }
+
+    public function testUndisplayedKeysAreEscapedInTheWarning(): void
+    {
+        $this->login();
+        $schedule = $this->createSchedule(ProcessScheduleType::CRON, '0 4 * * *');
+        $schedule->setProcess('test.form_strict');
+        $schedule->setContext([['key' => '<img src=x onerror=alert(1)>', 'value' => '1']]);
+        $this->getEntityManager()->flush();
+
+        $crawler = $this->client->request('GET', '/process/process-schedule/'.$schedule->getId().'/edit');
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('.alert-warning img'));
+        self::assertSelectorTextContains('.alert-warning', 'The context keys "<img src=x onerror=alert(1)>" of this schedule');
+    }
+
+    public function testPrivateProcessIsNotDisplayedByHtmx(): void
+    {
+        $this->login();
+
+        $this->client->request('GET', '/process/process-schedule/new?ProcessSchedule[process]=test.private_form', server: ['HTTP_HX_REQUEST' => 'true']);
+
+        self::assertResponseIsSuccessful();
+        $content = (string) $this->client->getResponse()->getContent();
+        self::assertStringNotContainsString('private-default', $content);
+        self::assertStringNotContainsString('ProcessSchedule[context][secret]', $content);
     }
 
     public function testEntityFqcn(): void

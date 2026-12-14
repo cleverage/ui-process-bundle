@@ -137,7 +137,7 @@ configurations:
             data:
                 task: dummy
     test.form_date:
-        description: 'Process launched with the UI form, with a date field (a stored ATOM string cannot be read by a "datetime" input)'
+        description: 'Process launched with the UI form, with a date field ("datetime" input)'
         entry_point: data
         options:
             ui:
@@ -232,6 +232,31 @@ configurations:
                 task: dummy
     test.private:
         public: false
+        tasks:
+            data:
+                task: dummy
+    test.form_bad_field_option:
+        description: 'Process launched with the UI form, with a field option that its form type does not accept'
+        options:
+            ui:
+                ui_launch_mode: form
+                form:
+                    context:
+                        code:
+                            options: { choices: { A: a } }
+        tasks:
+            data:
+                task: dummy
+    test.private_form:
+        description: 'Private process launched with the UI form: its launch form is not displayed by the schedule form'
+        public: false
+        options:
+            ui:
+                ui_launch_mode: form
+                form:
+                    context:
+                        secret:
+                            default: 'private-default'
         tasks:
             data:
                 task: dummy

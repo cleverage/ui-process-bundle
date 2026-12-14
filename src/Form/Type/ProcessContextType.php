@@ -40,9 +40,11 @@ class ProcessContextType extends AbstractType
             );
         }
         if ($options['reserve_execution_user']) {
+            /** @var string $message */
+            $message = $options['execution_user_message'];
             $keyConstraints[] = new Choice(
                 choices: [LaunchAction::EXECUTION_USER],
-                message: 'The context key {{ value }} is reserved: it is set to the email of the connected user.',
+                message: $message,
                 match: false
             );
         }
@@ -72,5 +74,8 @@ class ProcessContextType extends AbstractType
         // The launch form sets the "execution_user" context key
         $resolver->setDefault('reserve_execution_user', false);
         $resolver->setAllowedTypes('reserve_execution_user', 'bool');
+        // The message of the violation: a schedule has no connected user
+        $resolver->setDefault('execution_user_message', 'The context key {{ value }} is reserved: it is set to the email of the connected user.');
+        $resolver->setAllowedTypes('execution_user_message', 'string');
     }
 }

@@ -106,6 +106,7 @@ return static function (ContainerConfigurator $container): void {
         ->public()
         ->args([
             '$processConfigurationsManager' => service('cleverage_ui_process.manager.process_configuration'),
+            '$validator' => service('validator'),
         ])
         ->call('setContainer', [service(ContainerInterface::class)])
         ->tag('controller.service_arguments')

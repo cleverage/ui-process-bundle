@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Message;
 
+use CleverAge\UiProcessBundle\Controller\Admin\Process\LaunchAction;
 use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
 use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
 use Psr\Log\LoggerInterface;
@@ -41,6 +42,8 @@ final readonly class CronProcessMessageHandler
         /** @var list<array{key: string, value: mixed}> $contextRows */
         $contextRows = $schedule->getContext();
         $context = array_merge(...array_map(static fn (array $ctx) => [$ctx['key'] => $ctx['value']], $contextRows));
+        // Reserved: only set when a process is launched from the UI (email of the connected user), a schedule has no user
+        unset($context[LaunchAction::EXECUTION_USER]);
         $this->bus->dispatch(
             new ProcessExecuteMessage($schedule->getProcess() ?? '', $schedule->getInput(), $context)
         );

@@ -100,6 +100,31 @@ class ProcessConfigurationsManagerTest extends TestCase
         self::assertSame($form, $options['form']);
     }
 
+    public function testPublicLaunchFormOptions(): void
+    {
+        $form = ['context' => ['foo' => ['default' => 'bar']]];
+        $manager = $this->createManager([
+            'test.form' => $this->rawProcess(['ui' => ['ui_launch_mode' => 'form', 'form' => $form]]),
+            'test.private' => $this->rawProcess(['ui' => ['ui_launch_mode' => 'form', 'form' => $form]], false),
+            'test.modal' => $this->rawProcess(['ui' => ['form' => $form]]),
+        ]);
+
+        self::assertSame(['foo' => 'bar'], $manager->getPublicLaunchFormOptions('test.form')['data']['context'] ?? null);
+        // Nothing of a private process, nor of a process launched without form
+        self::assertNull($manager->getPublicLaunchFormOptions('test.private'));
+        self::assertNull($manager->getPublicLaunchFormOptions('test.modal'));
+        self::assertNull($manager->getPublicLaunchFormOptions('test.unknown'));
+    }
+
+    public function testPublicLaunchFormOptionsWithARemovedUiOption(): void
+    {
+        $manager = $this->createManager(['test.form' => $this->rawProcess(['ui' => ['ui_launch_mode' => 'form', 'entrypoint_type' => 'file']])]);
+
+        $this->expectException(UndefinedOptionsException::class);
+
+        $manager->getPublicLaunchFormOptions('test.form');
+    }
+
     public function testConfiguredUiOptions(): void
     {
         $form = ['input' => ['default' => 'data.csv'], 'context' => ['foo' => ['default' => 'bar']]];
