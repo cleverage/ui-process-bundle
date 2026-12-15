@@ -69,6 +69,7 @@ use CleverAge\UiProcessBundle\Scheduler\CronScheduler;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionRequestRateLimiter;
 use CleverAge\UiProcessBundle\Security\PeekableHttpProcessExecutionRequestRateLimiter;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use CleverAge\UiProcessBundle\StopChecker\ProcessExecutionStopChecker;
 use CleverAge\UiProcessBundle\Tests\App\Entity\LogRecord as TestLogRecord;
 use CleverAge\UiProcessBundle\Tests\App\Entity\ProcessExecution as TestProcessExecution;
@@ -156,6 +157,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[UsesClass(ProcessExecutionExtensionRuntime::class)]
 #[UsesClass(EveryExpressionValidator::class)]
 #[UsesClass(IsValidProcessCodeValidator::class)]
+#[UsesClass(ProcessVoter::class)]
 class EntitiesOverrideTest extends FunctionalTestCase
 {
     protected function getTestClientConfig(): array

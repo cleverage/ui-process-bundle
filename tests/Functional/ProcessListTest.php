@@ -40,7 +40,9 @@ use CleverAge\UiProcessBundle\Monolog\Handler\DoctrineProcessHandler;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
+use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use CleverAge\UiProcessBundle\Twig\Extension\LogLevelExtension;
 use CleverAge\UiProcessBundle\Twig\Extension\MD5Extension;
 use CleverAge\UiProcessBundle\Twig\Extension\ProcessExecutionExtension;
@@ -85,6 +87,8 @@ use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 #[UsesClass(EntitiesPass::class)]
 #[UsesClass(EntityClasses::class)]
 #[UsesClass(OverridableEntitiesDriver::class)]
+#[UsesClass(ProcessScheduleRepository::class)]
+#[UsesClass(ProcessVoter::class)]
 class ProcessListTest extends FunctionalTestCase
 {
     public function testDashboardRedirectsToTheExecutions(): void

@@ -168,7 +168,7 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
         $container->import(__DIR__.'/../config/services/*.php');
 
         /** @var array{
-         *     security: array{roles: list<string>, configure_firewall: bool},
+         *     security: array{roles: list<string>, permissions: list<array{processes: list<string>, view: list<string>, execute: list<string>, schedule: list<string>}>, configure_firewall: bool},
          *     logs: array{store_in_database: bool, database_level: string|int|null, file_level: string|int|null, report_increment_level: string, database_max_days: ?int, file_max_days: ?int},
          *     design: array{logo_path: string},
          *     notification: array{enabled: bool, ...},
@@ -185,6 +185,8 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
 
         $builder->getDefinition(UserCrudController::class)
             ->setArgument('$roles', array_combine($config['security']['roles'], $config['security']['roles']));
+        $builder->getDefinition('cleverage_ui_process.security.process_voter')
+            ->setArgument('$permissions', $config['security']['permissions']);
 
         $builder->getDefinition('cleverage_ui_process.monolog_handler.process')
             ->setArgument('$level', $config['logs']['file_level'])
@@ -233,6 +235,31 @@ final class CleverAgeUiProcessBundle extends AbstractBundle
                         ->arrayNode('roles')
                             ->info('Roles that can be assigned to a user in the user edit form (ROLE_USER is always granted).')
                             ->defaultValue(['ROLE_ADMIN'])->scalarPrototype()->end()
+                        ->end()
+                        ->arrayNode('permissions')
+                            ->info('Permissions on the processes (see ProcessVoter): the first rule whose "processes" patterns ("*" matches any characters) match the process code gives the roles granted to view its executions and logs, to execute it and to schedule it; an attribute omitted in a rule is granted to ROLE_USER, an empty list to ROLE_ADMIN only. Without a matching rule, every user (ROLE_USER) is granted everything; ROLE_ADMIN is always granted everything.')
+                            ->example([['processes' => ['import.*'], 'view' => ['ROLE_IMPORT'], 'execute' => ['ROLE_IMPORT_RUN'], 'schedule' => ['ROLE_IMPORT_RUN']]])
+                            ->arrayPrototype()
+                                ->children()
+                                    ->arrayNode('processes')
+                                        ->info('Process codes or patterns.')
+                                        ->isRequired()->requiresAtLeastOneElement()
+                                        ->scalarPrototype()->cannotBeEmpty()->end()
+                                    ->end()
+                                    ->arrayNode('view')
+                                        ->info('Roles granted to see the process in the list, its executions and its logs.')
+                                        ->defaultValue(['ROLE_USER'])->scalarPrototype()->cannotBeEmpty()->end()
+                                    ->end()
+                                    ->arrayNode('execute')
+                                        ->info('Roles granted to launch the process (UI, HTTP API), stop or mark as failed its executions.')
+                                        ->defaultValue(['ROLE_USER'])->scalarPrototype()->cannotBeEmpty()->end()
+                                    ->end()
+                                    ->arrayNode('schedule')
+                                        ->info('Roles granted to create, edit or delete the schedules of the process.')
+                                        ->defaultValue(['ROLE_USER'])->scalarPrototype()->cannotBeEmpty()->end()
+                                    ->end()
+                                ->end()
+                            ->end()
                         ->end()
                         ->booleanNode('configure_firewall')
                             ->info('Add the "process_user_provider" user provider and configure the "main" firewall of the application (overriding its provider, login form and logout); false: configure the security of the UI in the application. Must be a literal boolean.')

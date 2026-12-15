@@ -50,9 +50,11 @@ use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Notifier\NotificationTrigger;
 use CleverAge\UiProcessBundle\Notifier\ProcessExecutionNotifier;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
+use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionRequestRateLimiter;
 use CleverAge\UiProcessBundle\Security\PeekableHttpProcessExecutionRequestRateLimiter;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use CleverAge\UiProcessBundle\StopChecker\ProcessExecutionStopChecker;
 use CleverAge\UiProcessBundle\Twig\Extension\LogLevelExtension;
 use CleverAge\UiProcessBundle\Twig\Extension\MD5Extension;
@@ -117,6 +119,8 @@ use Symfony\Component\PasswordHasher\Hasher\Pbkdf2PasswordHasher;
 #[UsesClass(EntitiesPass::class)]
 #[UsesClass(EntityClasses::class)]
 #[UsesClass(OverridableEntitiesDriver::class)]
+#[UsesClass(ProcessScheduleRepository::class)]
+#[UsesClass(ProcessVoter::class)]
 class LoginThrottlingTest extends FunctionalTestCase
 {
     private const string TOKEN = 'api-token';

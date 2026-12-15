@@ -13,7 +13,9 @@ declare(strict_types=1);
 
 namespace CleverAge\UiProcessBundle\Controller\Admin\Process;
 
+use CleverAge\ProcessBundle\Configuration\ProcessConfiguration;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use EasyCorp\Bundle\EasyAdminBundle\Contracts\Context\AdminContextInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Contracts\Intl\IntlFormatterInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Provider\AdminContextProvider;
@@ -46,7 +48,12 @@ class ListAction extends AbstractController
         return $this->render(
             '@CleverAgeUiProcess/admin/process/list.html.twig',
             [
-                'processes' => $this->processConfigurationsManager->getPublicProcesses(),
+                // The public processes that the user is granted to view or to execute
+                'processes' => array_filter(
+                    $this->processConfigurationsManager->getPublicProcesses(),
+                    fn (ProcessConfiguration $configuration): bool => $this->isGranted(ProcessVoter::VIEW, $configuration->getCode())
+                        || $this->isGranted(ProcessVoter::EXECUTE, $configuration->getCode())
+                ),
                 'IntlFormatterService' => $this->intlFormatter,
             ]
         );

@@ -50,6 +50,23 @@ final class ProcessScheduleRepository extends EntityRepository
     }
 
     /**
+     * The distinct processes of the stored schedules.
+     *
+     * @return list<string>
+     */
+    public function getProcesses(): array
+    {
+        /** @var list<string> $processes */
+        $processes = $this->createQueryBuilder('ps')
+            ->select('DISTINCT ps.process')
+            ->where('ps.process IS NOT NULL')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return $processes;
+    }
+
+    /**
      * The schedule as currently stored: the scheduler worker keeps the schedules loaded when it started, which may
      * have been updated, disabled or deleted since.
      */

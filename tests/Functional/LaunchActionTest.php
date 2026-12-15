@@ -43,6 +43,7 @@ use CleverAge\UiProcessBundle\Monolog\Handler\DoctrineProcessHandler;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use CleverAge\UiProcessBundle\Tests\Form\Fixtures\Entity;
 use CleverAge\UiProcessBundle\Tests\Form\Fixtures\PureEnum;
 use CleverAge\UiProcessBundle\Tests\Form\Fixtures\StringBackedEnum;
@@ -95,6 +96,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 #[UsesClass(EntityClasses::class)]
 #[UsesClass(OverridableEntitiesDriver::class)]
 #[UsesClass(ContextFormType::class)]
+#[UsesClass(ProcessVoter::class)]
 class LaunchActionTest extends FunctionalTestCase
 {
     public function testLaunchWithoutForm(): void

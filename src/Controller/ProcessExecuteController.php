@@ -20,6 +20,7 @@ use CleverAge\UiProcessBundle\Http\ValueResolver\HttpProcessExecuteValueResolver
 use CleverAge\UiProcessBundle\Manager\ProcessExecutionManager;
 use CleverAge\UiProcessBundle\Manager\UploadedFileManager;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -62,6 +63,11 @@ class ProcessExecuteController extends AbstractController
             }
             $this->uploadedFileManager?->deleteInput($uploadedInput);
             throw new UnprocessableEntityHttpException(implode('. ', $violationsMessages));
+        }
+        // After the validation: the code is a public process. The file written by the value resolver is not kept.
+        if (!$this->isGranted(ProcessVoter::EXECUTE, $httpProcessExecution->code)) {
+            $this->uploadedFileManager?->deleteInput($uploadedInput);
+            throw $this->createAccessDeniedException(\sprintf('Not granted to execute the process "%s".', $httpProcessExecution->code));
         }
         /** @var array<string, mixed> $context */
         $context = \is_string($httpProcessExecution->context)

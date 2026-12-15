@@ -20,13 +20,19 @@ use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\Enum\ProcessExecutionStatus;
 use CleverAge\UiProcessBundle\Entity\ProcessExecution;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
+use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
@@ -84,6 +90,8 @@ class ProcessExecutionCrudController extends AbstractCrudController
     {
         $crud->showEntityActionsInlined();
         $crud->setDefaultSort(['startDate' => 'DESC']);
+        // The detail page of an execution (its context) requires the permission to view its process
+        $crud->setEntityPermission(ProcessVoter::VIEW);
 
         return $crud;
     }
@@ -145,8 +153,8 @@ class ProcessExecutionCrudController extends AbstractCrudController
                     ->linkToCrudAction('requestStop')
                     ->renderAsForm()
                     ->askConfirmation('Do you really want to stop this process execution? It will stop before its next task execution.')
-                    ->displayIf(static fn (ProcessExecution $entity) => ProcessExecutionStatus::Started === $entity->status
-                        && !$entity->isStopRequested())
+                    ->displayIf(fn (ProcessExecution $entity) => ProcessExecutionStatus::Started === $entity->status
+                        && !$entity->isStopRequested() && $this->isGranted(ProcessVoter::EXECUTE, $entity))
             )->add(
                 Crud::PAGE_INDEX,
                 Action::new('markAsFailed', false, 'fas fa-skull-crossbones')
@@ -160,7 +168,8 @@ class ProcessExecutionCrudController extends AbstractCrudController
                     ->linkToCrudAction('markAsFailed')
                     ->renderAsForm()
                     ->askConfirmation('Do you really want to mark this process execution as failed? Do it only if its process is no longer running.')
-                    ->displayIf(fn (ProcessExecution $entity) => $entity->isStale($this->staleAfter))
+                    ->displayIf(fn (ProcessExecution $entity) => $entity->isStale($this->staleAfter)
+                        && $this->isGranted(ProcessVoter::EXECUTE, $entity))
             )
             // Read-only: Actions::new() only hides the built-in actions, their routes must be disabled too
             ->disable(Action::NEW, Action::EDIT, Action::DELETE, Action::BATCH_DELETE);
@@ -174,6 +183,7 @@ class ProcessExecutionCrudController extends AbstractCrudController
     public function requestStop(): RedirectResponse
     {
         $processExecution = $this->getProcessExecution();
+        $this->denyAccessUnlessGranted(ProcessVoter::EXECUTE, $processExecution);
         if (ProcessExecutionStatus::Started !== $processExecution->status) {
             $this->addFlash('warning', 'The process execution is not running.');
         } else {
@@ -192,6 +202,7 @@ class ProcessExecutionCrudController extends AbstractCrudController
     public function markAsFailed(): RedirectResponse
     {
         $processExecution = $this->getProcessExecution();
+        $this->denyAccessUnlessGranted(ProcessVoter::EXECUTE, $processExecution);
         if (!$processExecution->isStale($this->staleAfter)) {
             $this->addFlash('warning', 'Only a process execution which is not responding can be marked as failed.');
         } else {
@@ -206,6 +217,7 @@ class ProcessExecutionCrudController extends AbstractCrudController
     #[AdminRoute('show-logs', 'show-logs')]
     public function showLogs(): RedirectResponse
     {
+        $processExecution = null === $this->getContext()?->getRequest()->query->get('entityId') ? null : $this->getProcessExecution();
         /** @var AdminUrlGenerator $adminUrlGenerator */
         $adminUrlGenerator = $this->container->get(AdminUrlGenerator::class);
         $url = $adminUrlGenerator
@@ -217,9 +229,7 @@ class ProcessExecutionCrudController extends AbstractCrudController
                     [
                         'process' => [
                             'comparison' => '=',
-                            'value' => $this->getContext()?->getEntity()->getInstance() instanceof ProcessExecution
-                                ? $this->getContext()->getEntity()->getInstance()->getId()
-                                : null,
+                            'value' => $processExecution instanceof ProcessExecution ? $processExecution->getId() : null,
                         ],
                     ]
                 )
@@ -231,8 +241,7 @@ class ProcessExecutionCrudController extends AbstractCrudController
     #[AdminRoute('download-logs', 'download-logs')]
     public function downloadLogFile(): Response
     {
-        /** @var ProcessExecution $processExecution */
-        $processExecution = $this->getContext()?->getEntity()->getInstance();
+        $processExecution = $this->getProcessExecution();
         $filepath = $this->getLogFilePath($processExecution);
         if (!is_file($filepath) || !is_readable($filepath)) {
             throw new NotFoundHttpException('Log file not found.');
@@ -242,6 +251,26 @@ class ProcessExecutionCrudController extends AbstractCrudController
         $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, basename($filepath));
 
         return $response;
+    }
+
+    /**
+     * Only the executions of the processes that the user is granted to view (the pagination counts them only).
+     */
+    #[\Override]
+    public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
+    {
+        $queryBuilder = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
+        // Always filtered (fail-closed): an execution of another process stored since getCodes() is not listed
+        $codes = array_values(array_filter(
+            $this->processExecutionRepository->getCodes(),
+            fn (string $code): bool => $this->isGranted(ProcessVoter::VIEW, $code)
+        ));
+        if ([] === $codes) {
+            return $queryBuilder->andWhere('1 = 0');
+        }
+
+        return $queryBuilder->andWhere('entity.code IN (:cleverage_ui_process_granted_codes)')
+            ->setParameter('cleverage_ui_process_granted_codes', $codes);
     }
 
     #[\Override]
@@ -256,9 +285,17 @@ class ProcessExecutionCrudController extends AbstractCrudController
             );
     }
 
+    /**
+     * The execution of the action: EasyAdmin checks the permission to view it (setEntityPermission()) and removes the
+     * instance of an execution that the user cannot view.
+     */
     private function getProcessExecution(): ProcessExecution
     {
-        $processExecution = $this->getContext()?->getEntity()->getInstance();
+        $entity = $this->getContext()?->getEntity();
+        if (false === $entity?->isAccessible()) {
+            throw $this->createAccessDeniedException('Not granted to view the process of this execution.');
+        }
+        $processExecution = $entity?->getInstance();
         if (!$processExecution instanceof ProcessExecution) {
             throw new NotFoundHttpException('Process execution not found.');
         }
