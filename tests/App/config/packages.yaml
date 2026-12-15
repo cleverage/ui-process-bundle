@@ -67,3 +67,7 @@ twig_component:
     anonymous_template_directory: 'components/'
     defaults:
         App\Twig\Components\: 'components/'
+
+services:
+    CleverAge\UiProcessBundle\Tests\App\Security\ScheduleOnlyVoter:
+        tags: ['security.voter']

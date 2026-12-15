@@ -21,11 +21,18 @@ use CleverAge\UiProcessBundle\Admin\Filter\LogTextFilter;
 use CleverAge\UiProcessBundle\Doctrine\EntityClasses;
 use CleverAge\UiProcessBundle\Entity\LogRecord;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
+use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
+use Doctrine\ORM\QueryBuilder;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
@@ -45,6 +52,7 @@ class LogRecordCrudController extends AbstractCrudController
     public function __construct(
         private readonly ProcessConfigurationsManager $processConfigurationsManager,
         private readonly RequestStack $requestStack,
+        private readonly ProcessExecutionRepository $processExecutionRepository,
     ) {
     }
 
@@ -71,7 +79,9 @@ class LogRecordCrudController extends AbstractCrudController
     #[\Override]
     public function configureCrud(Crud $crud): Crud
     {
-        return $crud->showEntityActionsInlined()->setPaginatorPageSize(250);
+        return $crud->showEntityActionsInlined()->setPaginatorPageSize(250)
+            // The detail page of a log record (its context) requires the permission to view its process
+            ->setEntityPermission(ProcessVoter::VIEW);
     }
 
     #[\Override]
@@ -92,6 +102,30 @@ class LogRecordCrudController extends AbstractCrudController
             ->disable(Action::NEW, Action::EDIT, Action::DELETE, Action::BATCH_DELETE);
     }
 
+    /**
+     * Only the log records of the processes that the user is granted to view (the pagination counts them only).
+     */
+    #[\Override]
+    public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
+    {
+        $queryBuilder = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
+        // Always filtered (fail-closed): an execution of another process stored since getCodes() is not listed
+        $codes = array_values(array_filter(
+            $this->processExecutionRepository->getCodes(),
+            fn (string $code): bool => $this->isGranted(ProcessVoter::VIEW, $code)
+        ));
+        if ([] === $codes) {
+            return $queryBuilder->andWhere('1 = 0');
+        }
+
+        // Not the alias of the process filter (LogProcessFilter), which joins the execution too. Fetched: the entity
+        // permission reads the code of the execution of each log record
+        return $queryBuilder->join('entity.processExecution', 'cleverage_ui_process_granted_pe')
+            ->addSelect('cleverage_ui_process_granted_pe')
+            ->andWhere('cleverage_ui_process_granted_pe.code IN (:cleverage_ui_process_granted_codes)')
+            ->setParameter('cleverage_ui_process_granted_codes', $codes);
+    }
+
     #[\Override]
     public function configureFilters(Filters $filters): Filters
     {
@@ -99,7 +133,11 @@ class LogRecordCrudController extends AbstractCrudController
         $queryFilters = $this->requestStack->getMainRequest()?->query->all('filters') ?? [];
         $id = $queryFilters['process']['value'] ?? null;
         $processList = $this->processConfigurationsManager->getPublicProcesses();
-        $processList = array_map(static fn (ProcessConfiguration $cfg) => $cfg->getCode(), $processList);
+        // Indexed by code: the keys are the labels of the choices
+        $processList = array_filter(
+            array_map(static fn (ProcessConfiguration $cfg) => $cfg->getCode(), $processList),
+            fn (string $code): bool => $this->isGranted(ProcessVoter::VIEW, $code)
+        );
 
         return $filters->add(
             LogProcessFilter::new('Process', $processList, $id)

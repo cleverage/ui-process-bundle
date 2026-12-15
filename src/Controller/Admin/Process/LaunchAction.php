@@ -21,6 +21,7 @@ use CleverAge\UiProcessBundle\Form\Type\LaunchType;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
 use CleverAge\UiProcessBundle\Manager\UploadedFileManager;
 use CleverAge\UiProcessBundle\Message\ProcessExecuteMessage;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Asset;
 use EasyCorp\Bundle\EasyAdminBundle\Contracts\Context\AdminContextInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Provider\AdminContextProvider;
@@ -71,7 +72,8 @@ class LaunchAction extends AbstractController
         string $uploadDirectory,
     ): Response {
         // Accessed directly, not through the dashboard: the template needs the EasyAdmin context
-        if (!$this->adminContextProvider->getContext() instanceof AdminContextInterface) {
+        $adminContext = $this->adminContextProvider->getContext();
+        if (!$adminContext instanceof AdminContextInterface) {
             return $this->redirectToRoute('cleverage_ui_process', ['routeName' => 'cleverage_ui_process_launch'] + ($this->requestStack->getMainRequest()?->query->all() ?? []));
         }
         $processCode = (string) $this->requestStack->getMainRequest()?->query->get('process');
@@ -82,6 +84,8 @@ class LaunchAction extends AbstractController
         if (!\array_key_exists($processCode, $this->processConfigurationsManager->getPublicProcesses())) {
             throw $this->createNotFoundException(\sprintf('Unknown or private process "%s".', $processCode));
         }
+        // Before anything of the process is displayed (the default values of its launch form)
+        $this->denyAccessUnlessGranted(ProcessVoter::EXECUTE, $processCode, \sprintf('Not granted to execute the process "%s".', $processCode));
         $uiOptions = $this->processConfigurationsManager->getUiOptions($processCode);
         if (null === $uiOptions) {
             throw new \InvalidArgumentException('Missing UI Options');
@@ -142,7 +146,7 @@ class LaunchAction extends AbstractController
 
             return $this->redirectToRoute('cleverage_ui_process', ['routeName' => 'cleverage_ui_process_list']);
         }
-        $this->adminContextProvider->getContext()->getAssets()->addJsAsset(Asset::fromEasyAdminAssetPackage('field-collection.js')->getAsDto());
+        $adminContext->getAssets()->addJsAsset(Asset::fromEasyAdminAssetPackage('field-collection.js')->getAsDto());
 
         return $this->render(
             '@CleverAgeUiProcess/admin/process/launch.html.twig',

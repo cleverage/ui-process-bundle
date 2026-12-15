@@ -13,6 +13,7 @@ current configuration).
 cleverage_ui_process:
     security:
         roles: ['ROLE_ADMIN']
+        permissions: []
         configure_firewall: true
     logs:
         store_in_database: true
@@ -51,6 +52,7 @@ Options
 | Key     | Type       | Default          | Description                                                                                                                                       |
 |---------|------------|------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | `roles` | `string[]` | `['ROLE_ADMIN']` | Roles that can be assigned to a user in the UI user edit form. `ROLE_USER` is always granted to every user (see [users & security](03-users_and_security.md)). |
+| `permissions` | `list`  | `[]`             | Permissions on the processes: rules giving, by process code or pattern (`processes`, required, at least one non-empty code or pattern), the roles granted to view, execute and schedule the processes (`view`, `execute`, `schedule`, optional) (see [permissions on the processes](03-users_and_security.md#permissions-on-the-processes)). Without rule, every user is granted everything. |
 | `configure_firewall` | `bool` | `true` | Add the `process_user_provider` user provider and configure the `main` firewall of the application (overriding its provider, login form and logout). `false`: no `security` configuration is added, configure it in your application (see [users & security](03-users_and_security.md#configuring-the-security-in-your-application)). Must be a literal boolean (no parameter nor environment variable). |
 
 ### logs

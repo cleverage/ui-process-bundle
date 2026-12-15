@@ -22,6 +22,12 @@ use CleverAge\UiProcessBundle\Entity\ProcessSchedule;
 use CleverAge\UiProcessBundle\Form\LaunchFormOptionsResolver;
 use CleverAge\UiProcessBundle\Form\Type\ContextFormType;
 use CleverAge\UiProcessBundle\Manager\ProcessConfigurationsManager;
+use CleverAge\UiProcessBundle\Repository\ProcessScheduleRepository;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Asset;
@@ -32,6 +38,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\FieldDto;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
@@ -77,6 +84,7 @@ class ProcessScheduleCrudController extends AbstractCrudController
     public function __construct(
         private readonly ProcessConfigurationsManager $processConfigurationsManager,
         private readonly ValidatorInterface $validator,
+        private readonly ProcessScheduleRepository $processScheduleRepository,
     ) {
     }
 
@@ -85,16 +93,22 @@ class ProcessScheduleCrudController extends AbstractCrudController
     {
         return parent::configureCrud($crud)
             ->setPageTitle('index', 'Scheduler')
-            ->showEntityActionsInlined();
+            ->showEntityActionsInlined()
+            // A schedule is displayed, edited or deleted with the permission to schedule its process (which requires the
+            // permission to execute it with the rules of ProcessVoter, see canSchedule())
+            ->setEntityPermission(ProcessVoter::SCHEDULE);
     }
 
     #[\Override]
     public function configureActions(Actions $actions): Actions
     {
         return $actions
-            ->update(Crud::PAGE_INDEX, Action::NEW, static fn (Action $action) => $action->setIcon('fa fa-plus')
+            // Hidden when no public process can be scheduled (not an action permission: it would be checked with the
+            // class name of the entity as subject on the new page)
+            ->update(Crud::PAGE_INDEX, Action::NEW, fn (Action $action) => $action->setIcon('fa fa-plus')
                 ->setLabel(false)
-                ->addCssClass(''))->update(Crud::PAGE_INDEX, Action::EDIT, static fn (Action $action) => $action->setIcon('fa fa-edit')
+                ->addCssClass('')
+                ->displayIf(fn (): bool => [] !== $this->getSchedulableProcesses()))->update(Crud::PAGE_INDEX, Action::EDIT, static fn (Action $action) => $action->setIcon('fa fa-edit')
                 ->setLabel(false)
                 ->addCssClass('text-warning'))->update(Crud::PAGE_INDEX, Action::DELETE, static fn (Action $action) => $action->setIcon('fa fa-trash-o')
                 ->setLabel(false)
@@ -110,13 +124,13 @@ class ProcessScheduleCrudController extends AbstractCrudController
     #[\Override]
     public function configureFields(string $pageName): iterable
     {
-        $choices = array_map(static fn (ProcessConfiguration $configuration) => [$configuration->getCode()], $this->processConfigurationsManager->getPublicProcesses());
+        $choices = $this->getSchedulableProcesses();
 
         return [
             FormField::addTab('General'),
             TextField::new('process')
                 ->setFormType(ChoiceType::class)
-                ->setFormTypeOption('choices', array_combine(array_keys($choices), array_keys($choices)))
+                ->setFormTypeOption('choices', array_combine($choices, $choices))
                 // htmx: when the process changes, the page is requested again and only the row of the context field
                 // is swapped (the context form depends on the process, see createNewFormBuilder())
                 ->setFormTypeOption('attr', [
@@ -203,6 +217,86 @@ class ProcessScheduleCrudController extends AbstractCrudController
     public function createEditFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
     {
         return $this->addContextListeners(parent::createEditFormBuilder($entityDto, $formOptions, $context), $context->getRequest());
+    }
+
+    /**
+     * Only the schedules of the processes that the user is granted to schedule.
+     */
+    #[\Override]
+    public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
+    {
+        $queryBuilder = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
+        // Always filtered (fail-closed): a schedule of another process stored since getProcesses() is not listed
+        $processes = array_values(array_filter(
+            $this->processScheduleRepository->getProcesses(),
+            $this->canSchedule(...)
+        ));
+        if ([] === $processes) {
+            return $queryBuilder->andWhere('1 = 0');
+        }
+
+        return $queryBuilder->andWhere('entity.process IN (:cleverage_ui_process_granted_codes)')
+            ->setParameter('cleverage_ui_process_granted_codes', $processes);
+    }
+
+    /**
+     * The process of the form is one of its choices, checked again: the schedule must not run a process that the user
+     * is not granted to schedule.
+     */
+    #[\Override]
+    public function persistEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        $this->denyUnlessCanSchedule($entityInstance);
+        parent::persistEntity($entityManager, $entityInstance);
+    }
+
+    #[\Override]
+    public function updateEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        $this->denyUnlessCanSchedule($entityInstance);
+        parent::updateEntity($entityManager, $entityInstance);
+    }
+
+    /**
+     * Checked here too: before 5.10, the batch delete of EasyAdmin does not check the entity permission.
+     */
+    #[\Override]
+    public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        $this->denyUnlessCanSchedule($entityInstance);
+        parent::deleteEntity($entityManager, $entityInstance);
+    }
+
+    /**
+     * A schedule runs its process: scheduling a process also requires the permission to execute it (checked here too,
+     * in case a voter of the application grants PROCESS_SCHEDULE alone).
+     */
+    private function canSchedule(string|ProcessSchedule $subject): bool
+    {
+        return $this->isGranted(ProcessVoter::SCHEDULE, $subject) && $this->isGranted(ProcessVoter::EXECUTE, $subject);
+    }
+
+    private function denyUnlessCanSchedule(object $schedule): void
+    {
+        if (!$schedule instanceof ProcessSchedule || !$this->canSchedule($schedule)) {
+            throw $this->createAccessDeniedException('Not granted to schedule the process of this schedule.');
+        }
+    }
+
+    /**
+     * Denied when no public process can be scheduled: a voter of the application may grant PROCESS_SCHEDULE without
+     * PROCESS_EXECUTE, which the choices of the process require too.
+     *
+     * @param AdminContext<ProcessSchedule> $context
+     */
+    #[\Override]
+    public function new(AdminContext $context): KeyValueStore|Response
+    {
+        if ([] === $this->getSchedulableProcesses()) {
+            throw $this->createAccessDeniedException('No public process can be scheduled.');
+        }
+
+        return parent::new($context);
     }
 
     #[\Override]
@@ -322,7 +416,8 @@ class ProcessScheduleCrudController extends AbstractCrudController
 
     /**
      * The process requested by htmx when the process of the form is changed (GET request, "HX-Request" header): only
-     * a public process, the choices of the form, so that nothing of a private process is displayed.
+     * one of the choices of the form (a public process that the user is granted to schedule), so that nothing of
+     * another process is displayed.
      */
     private function getRequestedProcess(Request $request): ?string
     {
@@ -332,7 +427,7 @@ class ProcessScheduleCrudController extends AbstractCrudController
         // Not query->all('ProcessSchedule'): it throws a BadRequestException when the parameter is not an array
         $schedule = $request->query->all()['ProcessSchedule'] ?? null;
         $requested = \is_array($schedule) ? ($schedule['process'] ?? null) : null;
-        if (!\is_string($requested) || !\array_key_exists($requested, $this->processConfigurationsManager->getPublicProcesses())) {
+        if (!\is_string($requested) || !\in_array($requested, $this->getSchedulableProcesses(), true)) {
             return null;
         }
 
@@ -367,7 +462,8 @@ class ProcessScheduleCrudController extends AbstractCrudController
      */
     private function getLaunchFormOptions(?string $process, Request $request): ?array
     {
-        if (null === $process) {
+        // Nothing of a process that the user is not granted to schedule (e.g. submitted in a forged request)
+        if (null === $process || !$this->canSchedule($process)) {
             return null;
         }
         try {
@@ -476,9 +572,19 @@ class ProcessScheduleCrudController extends AbstractCrudController
      */
     private function getFirstProcessCode(): ?string
     {
-        $code = array_key_first($this->processConfigurationsManager->getPublicProcesses());
+        return $this->getSchedulableProcesses()[0] ?? null;
+    }
 
-        return null === $code ? null : (string) $code;
+    /**
+     * The choices of the process of the form: the public processes that the user is granted to schedule.
+     *
+     * @return list<string>
+     */
+    private function getSchedulableProcesses(): array
+    {
+        $codes = array_map(static fn (ProcessConfiguration $configuration): string => $configuration->getCode(), $this->processConfigurationsManager->getPublicProcesses());
+
+        return array_values(array_filter($codes, $this->canSchedule(...)));
     }
 
     /**

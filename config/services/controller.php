@@ -39,6 +39,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([
             '$processConfigurationsManager' => service('cleverage_ui_process.manager.process_configuration'),
             '$requestStack' => service('request_stack'),
+            '$processExecutionRepository' => service('cleverage_ui_process.repository.process_execution'),
         ])
         ->call('setContainer', [service(ContainerInterface::class)])
         ->tag('controller.service_arguments')
@@ -107,6 +108,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([
             '$processConfigurationsManager' => service('cleverage_ui_process.manager.process_configuration'),
             '$validator' => service('validator'),
+            '$processScheduleRepository' => service('cleverage_ui_process.repository.process_schedule'),
         ])
         ->call('setContainer', [service(ContainerInterface::class)])
         ->tag('controller.service_arguments')

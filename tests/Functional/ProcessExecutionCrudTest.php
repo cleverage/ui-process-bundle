@@ -43,6 +43,7 @@ use CleverAge\UiProcessBundle\Monolog\Handler\DoctrineProcessHandler;
 use CleverAge\UiProcessBundle\Monolog\Handler\ProcessHandler;
 use CleverAge\UiProcessBundle\Repository\ProcessExecutionRepository;
 use CleverAge\UiProcessBundle\Security\HttpProcessExecutionAuthenticator;
+use CleverAge\UiProcessBundle\Security\ProcessVoter;
 use CleverAge\UiProcessBundle\Twig\Extension\LogLevelExtension;
 use CleverAge\UiProcessBundle\Twig\Extension\MD5Extension;
 use CleverAge\UiProcessBundle\Twig\Extension\ProcessExecutionExtension;
@@ -91,6 +92,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 #[UsesClass(ProcessExecutionManager::class)]
 #[UsesClass(EntityClasses::class)]
 #[UsesClass(OverridableEntitiesDriver::class)]
+#[UsesClass(ProcessVoter::class)]
 class ProcessExecutionCrudTest extends FunctionalTestCase
 {
     public function testIndex(): void

@@ -109,6 +109,22 @@ class ProcessExecutionRepository extends EntityRepository
         return $processExecution;
     }
 
+    /**
+     * The distinct codes of the stored process executions (indexed column).
+     *
+     * @return list<string>
+     */
+    public function getCodes(): array
+    {
+        /** @var list<string> $codes */
+        $codes = $this->createQueryBuilder('pe')
+            ->select('DISTINCT pe.code')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return $codes;
+    }
+
     public function hasLogs(ProcessExecution $processExecution): bool
     {
         // The first log record only: counting all of them took seconds for an execution with millions of log records,

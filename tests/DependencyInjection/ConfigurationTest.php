@@ -53,6 +53,7 @@ class ConfigurationTest extends TestCase
             [
                 'security' => [
                     'roles' => ['ROLE_ADMIN'],
+                    'permissions' => [],
                     'configure_firewall' => true,
                 ],
                 'logs' => [
@@ -102,6 +103,17 @@ class ConfigurationTest extends TestCase
             [
                 'security' => [
                     'roles' => ['ROLE_ADMIN', 'ROLE_OPERATOR'],
+                    'permissions' => [
+                        [
+                            'processes' => ['import.*', 'export.products'],
+                            'view' => ['ROLE_IMPORT'],
+                            'execute' => ['ROLE_IMPORT_RUN', 'ROLE_OPERATOR'],
+                            // Omitted: every user
+                            'schedule' => ['ROLE_USER'],
+                        ],
+                        // An empty list: ROLE_ADMIN only
+                        ['processes' => ['*'], 'execute' => [], 'schedule' => [], 'view' => ['ROLE_USER']],
+                    ],
                     'configure_firewall' => false,
                 ],
                 'logs' => [
@@ -137,7 +149,14 @@ class ConfigurationTest extends TestCase
                 ],
             ],
             $this->process([
-                'security' => ['roles' => ['ROLE_ADMIN', 'ROLE_OPERATOR'], 'configure_firewall' => false],
+                'security' => [
+                    'roles' => ['ROLE_ADMIN', 'ROLE_OPERATOR'],
+                    'permissions' => [
+                        ['processes' => ['import.*', 'export.products'], 'view' => ['ROLE_IMPORT'], 'execute' => ['ROLE_IMPORT_RUN', 'ROLE_OPERATOR']],
+                        ['processes' => ['*'], 'execute' => [], 'schedule' => []],
+                    ],
+                    'configure_firewall' => false,
+                ],
                 'logs' => [
                     'store_in_database' => false,
                     'database_level' => 'Error',
@@ -202,7 +221,7 @@ class ConfigurationTest extends TestCase
             ],
             $config['logs']
         );
-        self::assertSame(['roles' => ['ROLE_ADMIN'], 'configure_firewall' => true], $config['security']);
+        self::assertSame(['roles' => ['ROLE_ADMIN'], 'permissions' => [], 'configure_firewall' => true], $config['security']);
     }
 
     public function testLastConfigurationWins(): void
@@ -239,6 +258,11 @@ class ConfigurationTest extends TestCase
         ];
         yield 'roles not an array' => [['security' => ['roles' => 'ROLE_ADMIN']], 'cleverage_ui_process.security.roles'];
         yield 'role not a scalar' => [['security' => ['roles' => [['ROLE_ADMIN']]]], 'cleverage_ui_process.security.roles'];
+        yield 'permission without processes' => [['security' => ['permissions' => [['view' => ['ROLE_IMPORT']]]]], 'cleverage_ui_process.security.permissions.0'];
+        yield 'permission with empty processes' => [['security' => ['permissions' => [['processes' => []]]]], 'cleverage_ui_process.security.permissions.0.processes'];
+        yield 'permission with an empty pattern' => [['security' => ['permissions' => [['processes' => ['']]]]], 'cleverage_ui_process.security.permissions.0.processes'];
+        yield 'permission with an empty role' => [['security' => ['permissions' => [['processes' => ['*'], 'execute' => ['']]]]], 'cleverage_ui_process.security.permissions.0.execute'];
+        yield 'permission with an unknown attribute' => [['security' => ['permissions' => [['processes' => ['*'], 'delete' => ['ROLE_ADMIN']]]]], 'Unrecognized option "delete"'];
         yield 'configure_firewall not a boolean' => [['security' => ['configure_firewall' => 'no']], 'cleverage_ui_process.security.configure_firewall'];
         yield 'logo_path not a scalar' => [['design' => ['logo_path' => ['a.png']]], 'cleverage_ui_process.design.logo_path'];
         yield 'unknown notification status' => [

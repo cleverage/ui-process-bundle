@@ -22,7 +22,10 @@
         {% block table_body %}
             {# @var process \CleverAge\ProcessBundle\Configuration\ProcessConfiguration #}
             {% for process in processes %}
-                {% set lastExecution = cleverage_ui_process_get_last_execution_date(process.code) %}
+                {% set canExecute = is_granted(constant('CleverAge\\UiProcessBundle\\Security\\ProcessVoter::EXECUTE'), process.code) %}
+                {% set canView = is_granted(constant('CleverAge\\UiProcessBundle\\Security\\ProcessVoter::VIEW'), process.code) %}
+                {# The last execution is part of the executions of the process #}
+                {% set lastExecution = canView ? cleverage_ui_process_get_last_execution_date(process.code) : null %}
                 {% set uiOptions = cleverage_ui_process_resolve_ui_options(process.code) %}
                 {% set statusClass = '' %}
                 {% if lastExecution is not null %}
@@ -35,7 +38,9 @@
                     <td>{% if process.options.ui.source is defined %}{{ process.options.ui.source }}{% endif %}</td>
                     <td>{% if process.options.ui.target is defined %}{{ process.options.ui.target }}{% endif %}</td>
                     <td class="text-center">
-                        {% if ('modal' == uiOptions.ui_launch_mode) %}
+                        {% if not canExecute %}
+                            {# Not granted to launch the process: no launch action #}
+                        {% elseif ('modal' == uiOptions.ui_launch_mode) %}
                             <a class="px-1" data-toggle="tooltip" data-placement="top" title="{{ 'Launch'|trans }}" data-bs-toggle="modal" data-bs-target="#{{ process.code }}">
                                 <i class="fas fa-rocket"></i>
                             </a>
@@ -52,6 +57,7 @@
                                 </button>
                             </form>
                         {% endif %}
+                        {% if canView %}
                         <a
                             class="px-1"
                             data-toggle="tooltip"
@@ -73,8 +79,10 @@
                         >
                             <i class="fas fa-eye"></i>
                         </a>
+                        {% endif %}
                     </td>
                 </tr>
+                {% if canExecute %}
                 <twig:ui:BootstrapModal
                         id="{{ process.code }}"
                         title="{{ 'Run process'|trans }} {{ process.code }}"
@@ -82,6 +90,7 @@
                         confirmUrl="{{ url('cleverage_ui_process', {routeName: 'cleverage_ui_process_launch', process: process.code}) }}"
                         csrfToken="{{ csrf_token(constant('CleverAge\\UiProcessBundle\\Controller\\Admin\\Process\\LaunchAction::CSRF_TOKEN_ID')) }}"
                 />
+                {% endif %}
             {% endfor %}
         {% endblock %}
         </tbody>
