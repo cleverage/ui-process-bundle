@@ -199,7 +199,7 @@ class ProcessScheduleCrudController extends AbstractCrudController
      * @param EntityDto<ProcessSchedule>    $entityDto
      * @param AdminContext<ProcessSchedule> $context
      *
-     * @return FormBuilderInterface<ProcessSchedule>
+     * @return FormBuilderInterface<mixed>
      */
     #[\Override]
     public function createNewFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
@@ -211,7 +211,7 @@ class ProcessScheduleCrudController extends AbstractCrudController
      * @param EntityDto<ProcessSchedule>    $entityDto
      * @param AdminContext<ProcessSchedule> $context
      *
-     * @return FormBuilderInterface<ProcessSchedule>
+     * @return FormBuilderInterface<mixed>
      */
     #[\Override]
     public function createEditFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
@@ -316,9 +316,9 @@ class ProcessScheduleCrudController extends AbstractCrudController
      * requested by htmx when the process is changed (GET request, "HX-Request" header) displays the context of the
      * requested process, with its default values.
      *
-     * @param FormBuilderInterface<ProcessSchedule> $builder
+     * @param FormBuilderInterface<mixed> $builder
      *
-     * @return FormBuilderInterface<ProcessSchedule>
+     * @return FormBuilderInterface<mixed>
      */
     private function addContextListeners(FormBuilderInterface $builder, Request $request): FormBuilderInterface
     {
